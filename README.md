@@ -33,4 +33,14 @@ npm test
 
 如需使用本机 Edge，先执行 `$env:BROWSER = 'msedge'`。测试在独立浏览器中模拟页面响应和油猴接口，不访问真实商品，不修改系统剪贴板。GitHub Actions 在推送和拉取请求时运行 Chrome 测试。
 
-各脚本独立维护版本号，源码和文档采用 [MIT 许可证](LICENSE)。
+## 版本与发布
+
+在 [GitHub Releases](https://github.com/zhiqiangme/UserScripts/releases) 可以下载历史版本的 `.user.js` 和对应的 `.sha256` 校验文件。安装文件仍使用脚本声明的自动更新地址。
+
+每个脚本单独维护版本。发布新版时修改脚本头中的 `@version`，并同步更新上表。脚本目录使用小写英文、数字、连字符或下划线，每个目录只放一个同样命名规则的 `.user.js` 安装文件。
+
+推送到 `main` 后，GitHub Actions 在测试通过后为未发布的脚本版本创建标签和 Release。例如，`url-cleaner-v1.1.0` 对应的发布标题是“网址净化助手 v1.1.0”。标签指向引入该脚本内容的提交，说明按脚本汇总自上个正式版以来的变化。
+
+仅修改文档不会重复发布。已发布的版本号不可用于替换安装文件。需要重试时可在 Actions 中从 `main` 手动运行工作流。Greasy Fork 通过独立的推送 Webhook 同步，不等待 GitHub 测试完成。
+
+源码和文档采用 [MIT 许可证](LICENSE)。

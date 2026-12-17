@@ -1,6 +1,10 @@
-name: Browser tests
+name: Test and release userscripts
 
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,3 +25,26 @@ jobs:
       - run: npm test
         env:
           BROWSER: chrome
+
+  release:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: userscript-releases
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Publish missing script versions
+        run: node .github/scripts/release.cjs --publish
+        env:
+          GH_TOKEN: ${{ github.token }}
