@@ -1,15 +1,25 @@
 // ==UserScript==
 // @name         网址净化助手
-// @namespace    UserScripts/url-cleaner
+// @name:en      URL Cleaner
+// @namespace    https://github.com/zhiqiangme/UserScripts
 // @version      1.0.0
-// @description  精简淘宝、天猫商品网址和页面内的商品链接，保留所选规格，可单独复制无规格链接。
-// @match        https://*.taobao.com/*
-// @match        https://*.tmall.com/*
-// @match        http://*.taobao.com/*
-// @match        http://*.tmall.com/*
+// @description  精简淘宝、天猫地址栏和网页中的商品链接，支持保留规格、复制链接和独立开关。
+// @description:en Clean Taobao and Tmall product URLs in the address bar and on the page. Copy links with or without the selected SKU.
+// @author       zhiqiangme
+// @license      MIT
+// @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/url-cleaner
+// @supportURL   https://github.com/zhiqiangme/UserScripts/issues
+// @updateURL    https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js
+// @downloadURL  https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js
+// @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2210%22%20fill%3D%22%23075c59%22%2F%3E%3Cpath%20d%3D%22M13%2019l-4%204a6%206%200%200%200%208%208l5-5m5-5%204-4a6%206%200%200%200-8-8l-5%205M15%2025l10-10%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20fill%3D%22%23b9f37b%22%20d%3D%22M11%204l2%205%205%202-5%202-2%205-2-5-5-2%205-2z%22%2F%3E%3C%2Fsvg%3E
+// @match        *://*.taobao.com/*
+// @match        *://*.tmall.com/*
 // @run-at       document-end
 // @noframes
 // @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
+// @grant        GM_getValue
+// @grant        GM_setValue
 // @grant        GM_setClipboard
 // @grant        window.onurlchange
 // ==/UserScript==
@@ -26,10 +36,13 @@
         ['detail.tmall.com/item.htm', { product: 'id', variant: 'skuId' }],
     ]);
 
-    function productLink(href, includeVariant = true) {
+    const defaults = { address: true, links: true, sku: true };
+    const settings = { ...defaults, ...GM_getValue('settings', {}) };
+
+    function productLink(href, includeVariant = true, base) {
         let url;
         try {
-            url = new URL(href);
+            url = new URL(href, base);
         } catch {
             return null;
         }
@@ -38,9 +51,10 @@
         if (!rule) return null;
 
         const params = url.searchParams;
-        // 签名、临时授权或跳转链接可能依赖完整查询串，整条跳过。
+        // 签名、回跳、优惠和特殊交易可能依赖完整查询串，整条跳过。
         for (const key of params.keys()) {
-            if (/(sign|token|auth|credential|redirect|callback|expires)|^(sig|code|policy|return_?url)$/i.test(key)) {
+            if (/sign|token|auth|credential|redirect|callback|expires|^(sig|code|policy|return_?url)$/i.test(key)
+                || /coupon|voucher|promotion|activity|discount|subsidy|presale|groupbuy|seckill|^(bizScene|itemType|skuProperties|quantity)$/i.test(key)) {
                 return null;
             }
         }
@@ -57,21 +71,46 @@
         return url.href;
     }
 
+    // 仅在内存里记录本页被改写的值。站点换了商品或规格时，旧值立即失效。
+    let address;
+    const originals = new WeakMap();
+
+    function sourceAddress() {
+        if (address?.clean !== location.href) address = null;
+        return address?.original ?? location.href;
+    }
+
     function cleanAddress() {
-        const clean = productLink(location.href);
+        const original = sourceAddress();
+        const product = productLink(original, settings.sku);
+        const clean = settings.address ? product : original;
         if (clean && clean !== location.href) {
-            // 保留站点路由状态，不增加一次后退操作。
-            history.replaceState(history.state, '', clean);
+            try {
+                history.replaceState(history.state, '', clean);
+                address = clean === original ? null : { original, clean };
+            } catch (error) {
+                // 浏览器限制高频历史操作时，仍允许净化链接和手动复制。
+                console.warn('网址净化助手无法修改地址栏', error.name);
+            }
         }
+        updateCopyMenu(Boolean(product));
     }
 
     function cleanAnchor(anchor) {
-        const raw = anchor.getAttribute('href')?.trim();
-        if (!raw || raw.startsWith('#') || anchor.hasAttribute('download')) return;
-        const href = anchor.href;
-        const clean = productLink(href);
-        // 写 href 也会触发观察器，已净化的链接不再写入。
-        if (clean && clean !== href) anchor.href = clean;
+        const raw = anchor.getAttribute('href');
+        if (originals.get(anchor)?.clean !== raw) originals.delete(anchor);
+        const previous = originals.get(anchor);
+        const original = previous?.original ?? raw;
+        if (!original?.trim() || original.trimStart().startsWith('#')) return;
+        let target = original;
+        if (settings.links && !anchor.hasAttribute('download')) {
+            const clean = productLink(original, settings.sku, document.baseURI);
+            if (clean && (previous || clean !== anchor.href)) target = clean;
+        }
+        if (raw === target) return;
+        if (target === original) originals.delete(anchor);
+        else originals.set(anchor, { original, clean: target });
+        anchor.setAttribute('href', target);
     }
 
     function scan(root) {
@@ -79,14 +118,67 @@
         root.querySelectorAll('a[href]').forEach(cleanAnchor);
     }
 
-    function copyProduct(includeVariant) {
-        const link = productLink(location.href, includeVariant);
-        if (link) GM_setClipboard(link, 'text');
+    let toast;
+    let timer;
+    function notify(text) {
+        clearTimeout(timer);
+        toast?.remove();
+        toast = document.createElement('div');
+        toast.setAttribute('role', 'status');
+        toast.textContent = text;
+        toast.style.cssText = 'position:fixed;bottom:32px;left:50%;transform:translateX(-50%);'
+            + 'z-index:2147483647;pointer-events:none;padding:10px 18px;border-radius:10px;'
+            + 'background:#075c59;color:white;font:15px/1.5 sans-serif;box-shadow:0 4px 16px #0002';
+        document.body.append(toast);
+        timer = setTimeout(() => toast.remove(), 2200);
     }
 
-    if (productLink(location.href)) {
-        GM_registerMenuCommand('复制商品链接（保留规格）', () => copyProduct(true));
-        GM_registerMenuCommand('复制商品链接（仅商品 ID）', () => copyProduct(false));
+    function copyProduct(includeVariant) {
+        const link = productLink(sourceAddress(), includeVariant);
+        if (!link) return notify('当前链接无法精简');
+        try {
+            GM_setClipboard(link, 'text', () => notify('已复制商品链接'));
+        } catch {
+            notify('复制失败，请检查剪贴板权限');
+        }
+    }
+
+    const copyMenus = [];
+    function updateCopyMenu(available) {
+        if (available === Boolean(copyMenus.length)) return;
+        if (available) {
+            copyMenus.push(GM_registerMenuCommand('复制商品链接（保留规格）', () => copyProduct(true)));
+            copyMenus.push(GM_registerMenuCommand('复制商品链接（仅商品 ID）', () => copyProduct(false)));
+        } else {
+            for (const id of copyMenus.splice(0)) GM_unregisterMenuCommand(id);
+        }
+    }
+
+    const toggles = { address: '自动净化地址栏', links: '自动净化网页链接', sku: '保留商品规格' };
+    const menuIds = [];
+    function renderSettings() {
+        for (const id of menuIds.splice(0)) GM_unregisterMenuCommand(id);
+        for (const [key, label] of Object.entries(toggles)) {
+            const title = (settings[key] ? '✅ ' : '⬜ ') + label;
+            menuIds.push(GM_registerMenuCommand(title, () => {
+                applySettings({ [key]: !settings[key] });
+            }));
+        }
+        menuIds.push(GM_registerMenuCommand('恢复默认设置', () => applySettings(defaults)));
+        menuIds.push(GM_registerMenuCommand('问题反馈', () => {
+            window.open('https://github.com/zhiqiangme/UserScripts/issues', '_blank', 'noopener,noreferrer');
+        }));
+    }
+
+    function applySettings(changes) {
+        const rescan = (changes.links !== undefined && changes.links !== settings.links)
+            || (settings.links && changes.sku !== undefined && changes.sku !== settings.sku);
+        Object.assign(settings, changes);
+        GM_setValue('settings', settings);
+        renderSettings();
+        cleanAddress();
+        if (rescan) observeLinks();
+        notify('网址净化设置已保存');
     }
 
     // 优先使用浏览器或脚本管理器的事件，避免覆盖站点的 History API。
@@ -105,21 +197,45 @@
     }
     window.addEventListener('pageshow', cleanAddress);
     cleanAddress();
-    scan(document.documentElement);
+    renderSettings();
 
-    // 只检查新增的子树和被重写的 href，覆盖滚动加载及卡片复用。
+    // 列表一次渲染可能同时报告父节点、子节点和同一链接的多次改写。
+    // 每批只扫描最外层新增子树，不重复处理被它覆盖的节点。
     const observer = new MutationObserver(records => {
+        const roots = new Set();
+        const changed = new Set();
         for (const record of records) {
             if (record.type === 'attributes') {
-                if (record.target.matches('a[href]')) cleanAnchor(record.target);
+                if (record.target.matches('a')) changed.add(record.target);
             } else {
                 for (const node of record.addedNodes) {
-                    if (node.nodeType === Node.ELEMENT_NODE && node.isConnected) scan(node);
+                    if (node.nodeType === Node.ELEMENT_NODE && node.isConnected) roots.add(node);
                 }
             }
         }
+        function covered(node) {
+            for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+                if (roots.has(parent)) return true;
+            }
+            return false;
+        }
+        for (const root of roots) {
+            if (!covered(root)) scan(root);
+        }
+        for (const anchor of changed) {
+            if (!anchor.isConnected || roots.has(anchor) || covered(anchor)) continue;
+            if (anchor.hasAttribute('download') || originals.get(anchor)?.clean !== anchor.getAttribute('href')) {
+                cleanAnchor(anchor);
+            }
+        }
     });
-    observer.observe(document.documentElement, {
-        subtree: true, childList: true, attributeFilter: ['href'],
-    });
+
+    function observeLinks() {
+        observer.disconnect();
+        scan(document.documentElement);
+        if (settings.links) observer.observe(document.documentElement, {
+            subtree: true, childList: true, attributeFilter: ['href', 'download'],
+        });
+    }
+    observeLinks();
 })();

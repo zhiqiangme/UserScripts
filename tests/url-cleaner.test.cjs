@@ -13,7 +13,7 @@ let browser;
 before(async () => { browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' }); });
 after(async () => { await browser?.close(); });
 
-async function open(t, url, html = '', fallback = false) {
+async function open(t, url, html = '', fallback = false, settings = {}) {
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -24,14 +24,31 @@ async function open(t, url, html = '', fallback = false) {
     // 离线响应，保留真实来源、相对链接解析和浏览器历史行为。
     await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: html }));
     await page.goto(url);
-    await page.evaluate(fallback => {
+    await page.evaluate(({ fallback, settings }) => {
         if (fallback) Object.defineProperty(window, 'navigation', { value: undefined });
+        if (fallback === 'urlchange') window.onurlchange = null;
         window.commands = {};
-        window.GM_registerMenuCommand = (name, fn) => { commands[name] = fn; };
-        window.GM_setClipboard = text => { window.copied = text; };
+        window.GM_registerMenuCommand = (name, fn) => {
+            if (commands[name]) throw new Error('重复注册菜单 ' + name);
+            commands[name] = fn;
+            return name;
+        };
+        window.GM_unregisterMenuCommand = name => { delete commands[name]; };
+        window.GM_setClipboard = (text, type, callback) => {
+            window.copied = text;
+            callback();
+        };
+        window.storage = { settings };
+        window.GM_getValue = (key, fallback) => structuredClone(storage[key] ?? fallback);
+        window.GM_setValue = (key, value) => { storage[key] = structuredClone(value); };
+        window.copyCommands = () => Object.keys(commands).filter(name => name.startsWith('复制'));
+        window.copyBoth = () => copyCommands().map(name => {
+            commands[name]();
+            return copied;
+        });
         history.replaceState({ page: 1 }, '');
         window.initialLength = history.length;
-    }, fallback);
+    }, { fallback, settings });
     await page.evaluate(script);
     return page;
 }
@@ -40,10 +57,8 @@ test('淘宝原始网址、两种复制模式及历史状态', async t => {
     const page = await open(t, original);
     assert.equal(page.url(), selected);
     assert.deepEqual(await page.evaluate(() => [history.length - initialLength, history.state]), [0, { page: 1 }]);
-    assert.deepEqual(await page.evaluate(() => Object.values(commands).map(copy => {
-        copy();
-        return copied;
-    })), [selected, product]);
+    assert.deepEqual(await page.evaluate(() => copyBoth()), [selected, product]);
+    assert.equal(await page.locator('[role=status]').textContent(), '已复制商品链接');
     assert.equal(page.url(), selected);
 });
 
@@ -71,10 +86,7 @@ test('天猫商品保留锚点，菜单读取切换后的规格', async t => {
     const page = await open(t, base + '&spm=a#reviews');
     assert.equal(page.url(), base + '#reviews');
     await page.evaluate(() => history.replaceState(null, '', '?skuId=23&id=22&spm=b#reviews'));
-    assert.deepEqual(await page.evaluate(() => Object.values(commands).map(copy => {
-        copy();
-        return copied;
-    })), [base + '&skuId=23#reviews', base + '#reviews']);
+    assert.deepEqual(await page.evaluate(() => copyBoth()), [base + '&skuId=23#reviews', base + '#reviews']);
 });
 
 test('登录页面及签名商品地址不被改写', async t => {
@@ -83,7 +95,7 @@ test('登录页面及签名商品地址不被改写', async t => {
     const signed = product + '&spm=x&signature=abc';
     const page = await open(t, signed);
     assert.equal(page.url(), signed);
-    assert.deepEqual(await page.evaluate(() => Object.keys(commands)), []);
+    assert.deepEqual(await page.evaluate(() => copyCommands()), []);
 });
 
 test('搜索页保持原样，处理静态、动态及被改写的商品链接', async t => {
@@ -104,6 +116,8 @@ test('相对链接、页内锚点、下载、授权和异常参数', async t => 
         '#reviews', 'javascript:void(0)', '/other?id=3&spm=x', '?skuId=1&spm=x',
         '?id=01&id=02&spm=x', '?id=5&skuId=abc&spm=x', '?id=5&skuId=1&skuId=2',
         '?id=5&sign=abc&spm=x', '?id=5&access_token=xyz', '?id=5&redirect_uri=x',
+        '?id=5&couponId=6&spm=x', '?id=5&activityId=23', '?id=5&skuProperties=blue',
+        '?id=5&presale=1', '?id=5&quantity=2', '?id=5&%73ign=abc',
         'https://item.taobao.com.example.com/item.htm?id=1&spm=x',
         'https://login.taobao.com/?id=5&spm=x', 'https://pay.taobao.com/pay?id=2&spm=x',
     ];
@@ -117,4 +131,83 @@ test('相对链接、页内锚点、下载、授权和异常参数', async t => 
     }, unchanged);
     assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.getAttribute('href'))),
         [item + '?id=3', original, ...unchanged]);
+});
+
+test('独立开关恢复原地址和相对链接，设置可在新页面读取', async t => {
+    const relative = '/item.htm?id=7&skuId=9&spm=x';
+    const html = '<a href="' + relative + '">商品</a>';
+    const page = await open(t, original, html);
+    await page.evaluate(() => commands['✅ 自动净化地址栏']());
+    assert.equal(page.url(), original);
+    assert.equal(await page.locator('a').getAttribute('href'), item + '?id=7&skuId=9');
+    await page.evaluate(() => commands['✅ 自动净化网页链接']());
+    assert.equal(await page.locator('a').getAttribute('href'), relative);
+    const settings = await page.evaluate(() => storage.settings);
+    assert.deepEqual(settings, { address: false, links: false, sku: true });
+    const second = await open(t, original, html, false, settings);
+    assert.equal(second.url(), original);
+    await second.evaluate(() => document.body.append(document.querySelector('a').cloneNode(true)));
+    assert.deepEqual(await second.evaluate(() => [...document.links].map(a => a.getAttribute('href'))), [relative, relative]);
+    await second.evaluate(() => commands['恢复默认设置']());
+    assert.equal(second.url(), selected);
+    assert.deepEqual(await second.evaluate(() => [...document.links].map(a => a.href)), Array(2).fill(item + '?id=7&skuId=9'));
+});
+
+test('关闭规格后仍可复制原规格，复用卡片和切换规格不会恢复旧值', async t => {
+    const page = await open(t, original, '<a href="' + original + '">商品</a>');
+    await page.evaluate(() => commands['✅ 保留商品规格']());
+    assert.equal(page.url(), product);
+    assert.deepEqual(await page.evaluate(() => copyBoth()), [selected, product]);
+    assert.equal(await page.locator('a').getAttribute('href'), product);
+    await page.evaluate(() => {
+        history.replaceState(null, '', '?id=66&skuId=88&spm=x');
+        document.querySelector('a').href = '?id=77&skuId=99&spm=y';
+    });
+    assert.equal(page.url(), item + '?id=66');
+    assert.equal(await page.locator('a').getAttribute('href'), item + '?id=77');
+    await page.evaluate(() => commands['⬜ 保留商品规格']());
+    assert.equal(page.url(), item + '?id=66&skuId=88');
+    assert.equal(await page.locator('a').getAttribute('href'), item + '?id=77&skuId=99');
+});
+
+test('同页导航按商品地址显示复制菜单，受保护地址不允许复制', async t => {
+    const page = await open(t, 'https://item.taobao.com/');
+    assert.deepEqual(await page.evaluate(() => copyCommands()), []);
+    await page.evaluate(url => history.pushState(null, '', url), original);
+    assert.deepEqual(await page.evaluate(() => copyBoth()), [selected, product]);
+    const coupon = product + '&couponId=5';
+    await page.evaluate(url => history.pushState(null, '', url), coupon);
+    assert.equal(page.url(), coupon);
+    assert.deepEqual(await page.evaluate(() => copyCommands()), []);
+});
+
+test('剪贴板调用异常时不显示成功提示', async t => {
+    const page = await open(t, product);
+    await page.evaluate(() => {
+        window.GM_setClipboard = () => { throw new Error('denied'); };
+        commands[copyCommands()[0]]();
+    });
+    assert.match(await page.locator('[role=status]').textContent(), /复制失败/);
+});
+
+test('脚本管理器 urlchange 事件和动态下载链接', async t => {
+    const page = await open(t, product, '<a href="' + original + '">商品</a>', 'urlchange');
+    await page.evaluate(url => {
+        history.replaceState(null, '', url);
+        window.dispatchEvent(new Event('urlchange'));
+        document.querySelector('a').download = 'item';
+    }, original);
+    assert.equal(page.url(), selected);
+    assert.equal(await page.locator('a').getAttribute('href'), original);
+    await page.evaluate(() => document.querySelector('a').removeAttribute('download'));
+    assert.equal(await page.locator('a').getAttribute('href'), selected);
+});
+
+test('安装文件声明完整权限，两个更新地址指向同一份脚本', () => {
+    const grants = new Set([...script.matchAll(/^\/\/ @grant\s+(\S+)/gm)].map(m => m[1]));
+    const used = new Set(script.match(/\bGM_\w+(?=\()|window\.onurlchange(?= )/g));
+    assert.deepEqual(grants, used);
+    const urls = [...script.matchAll(/^\/\/ @(?:update|download)URL\s+(\S+)/gm)].map(m => m[1]);
+    const raw = 'https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js';
+    assert.deepEqual(urls, [raw, raw]);
 });
