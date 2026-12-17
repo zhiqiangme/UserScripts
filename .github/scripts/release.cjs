@@ -1,5 +1,4 @@
 const { execFileSync } = require('node:child_process');
-const { createHash } = require('node:crypto');
 const { mkdtempSync, writeFileSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { basename, join } = require('node:path');
@@ -56,7 +55,7 @@ function plan(ref, published) {
         if (!slug) throw new Error('无法识别脚本路径 ' + path);
         if (seen.has(slug)) throw new Error('每个目录只允许一个安装文件 ' + slug);
         seen.add(slug);
-        // 从 Git 对象读取字节，避免工作区的换行转换改变安装包及其校验值。
+        // 从 Git 对象读取字节，避免工作区的换行转换改变安装文件。
         const data = execFileSync('git', ['show', ref + ':' + path], { maxBuffer: 16 * 1024 * 1024 });
         const { name, version } = metadata(data.toString('utf8'));
         const prefix = slug + '-v';
@@ -97,11 +96,10 @@ function publish({ title, tag, target, tagged, file, data, body }) {
         const asset = join(dir, file);
         const markdown = join(dir, 'notes.md');
         writeFileSync(asset, data);
-        writeFileSync(asset + '.sha256', createHash('sha256').update(data).digest('hex') + '  ' + file + '\n');
         writeFileSync(markdown, body);
         // gh 在发布时为指定 SHA 创建缺失的标签，无需给 checkout 持久写权限。
         const targetArgs = tagged ? ['--verify-tag'] : ['--target', target];
-        console.log(gh('release', 'create', tag, asset, asset + '.sha256', '--repo', repository,
+        console.log(gh('release', 'create', tag, asset, '--repo', repository,
             ...targetArgs, '--title', title, '--notes-file', markdown));
     } finally {
         rmSync(dir, { recursive: true, force: true });

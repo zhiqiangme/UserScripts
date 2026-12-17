@@ -35,7 +35,7 @@ npm test
 
 ## 版本与发布
 
-在 [GitHub Releases](https://github.com/zhiqiangme/UserScripts/releases) 可以下载历史版本的 `.user.js` 和对应的 `.sha256` 校验文件。安装文件仍使用脚本声明的自动更新地址。
+在 [GitHub Releases](https://github.com/zhiqiangme/UserScripts/releases) 可以下载历史版本的 `.user.js`。安装文件仍使用脚本声明的自动更新地址。
 
 每个脚本单独维护版本。发布新版时修改脚本头中的 `@version`，并同步更新上表。脚本目录使用小写英文、数字、连字符或下划线，每个目录只放一个同样命名规则的 `.user.js` 安装文件。
 
