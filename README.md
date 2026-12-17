@@ -4,17 +4,17 @@
 
 | 脚本 | 适用网站 | 功能 | 版本 | 安装 |
 | --- | --- | --- | --- | --- |
-| [网址净化助手](scripts/url-cleaner/README.md) | 淘宝、天猫 | 精简地址栏和页面中的商品链接，分享时可选择是否保留规格 | 1.0.0 | [GitHub 安装](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js) |
+| [网址净化助手](scripts/url-cleaner/README.md) | 淘宝、天猫 | 精简地址栏和页面中的商品链接，分享时可选择是否保留规格 | 1.0.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/611356) · [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js) |
 
 ![网址净化助手处理同一商品链接的两种结果](scripts/url-cleaner/assets/example.png)
 
 ## 安装
 
 1. 安装并启用 [Tampermonkey](https://www.tampermonkey.net/)。
-2. 点击上表的安装链接，在脚本管理器中核对站点和权限后确认安装。
+2. 选择一个安装渠道。推荐打开 Greasy Fork 页面并点击“安装此脚本”，也可通过 GitHub 直接安装。在脚本管理器中核对站点和权限后确认安装。
 3. 刷新目标网页，点击浏览器工具栏中的 Tampermonkey 图标调整设置。
 
-GitHub 安装链接在仓库公开后可用。也可以打开[本地脚本文件](scripts/url-cleaner/url-cleaner.user.js)，将全部内容粘贴到 Tampermonkey 的新建脚本编辑器中，按 `Ctrl+S` 保存。
+两个渠道提供同一份脚本，任选其一即可。已通过 GitHub 安装的用户无需重新安装。
 
 ## 隐私与反馈
 

@@ -2,9 +2,9 @@
 
 精简淘宝、天猫的商品网址。默认保留商品 ID 和网址中的 SKU，便于把选定的颜色或尺寸分享给朋友。也可以只分享商品本身。
 
-[安装脚本](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js) · [安装说明](../../README.md#安装) · [反馈问题](https://github.com/zhiqiangme/UserScripts/issues)
+[Greasy Fork 安装页](https://greasyfork.org/zh-CN/scripts/611356) · [项目主页](https://github.com/zhiqiangme/UserScripts) · [反馈问题](https://github.com/zhiqiangme/UserScripts/issues)
 
-![同一商品的原始链接、保留规格链接和仅商品 ID 链接](assets/example.png)
+![同一商品的原始链接、保留规格链接和仅商品 ID 链接](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/assets/example.png)
 
 ## 如何使用
 
@@ -14,11 +14,9 @@
 
 ## 菜单设置
 
-| 选项 | 默认 | 关闭后的行为 |
-| --- | --- | --- |
-| 自动净化地址栏 | 开启 | 允许地址栏保留完整参数，仍可手动复制精简链接 |
-| 自动净化网页链接 | 开启 | 不再改写网页中的商品链接 |
-| 保留商品规格 | 开启 | 自动净化时移除 `skuId`，打开链接时可能显示默认规格 |
+- **自动净化地址栏**　关闭后，地址栏保留完整参数，仍可手动复制精简链接。
+- **自动净化网页链接**　关闭后，脚本不再改写网页中的商品链接。
+- **保留商品规格**　关闭后，自动净化时移除 `skuId`，打开链接时可能显示默认规格。
 
 点击选项可切换状态，选择 **恢复默认设置** 可重新开启全部选项。设置对当前页面立即生效，其他已打开的标签页刷新后生效。
 
