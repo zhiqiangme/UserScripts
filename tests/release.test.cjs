@@ -48,11 +48,15 @@ test('按脚本发布、跳过重复版本、隔离变更记录并拒绝覆盖�
     const published = new Set();
     const releases = plan(second, published);
     assert.deepEqual(releases.map(r => [r.title, r.tag, r.target]), [
-        ['甲 v1.0.0', 'one-v1.0.0', first], ['乙 v1.0.0', 'two-v1.0.0', second],
+        ['甲 v1.0.0', 'one-v1.0.0', second], ['乙 v1.0.0', 'two-v1.0.0', second],
     ]);
     assert.doesNotMatch(releases[0].body, /完整改动记录|另一个脚本/);
+    git('tag', 'one-v1.0.0', first);
+    const [backfill] = plan(second, published);
+    assert.equal(backfill.target, first);
+    assert.equal(backfill.tagged, true);
+    git('tag', 'two-v1.0.0', second);
     for (const release of releases) {
-        git('tag', release.tag, release.target);
         published.add(release.tag);
     }
     const docs = commit('scripts/one/README.md', '说明', '文档(one)：安装说明');

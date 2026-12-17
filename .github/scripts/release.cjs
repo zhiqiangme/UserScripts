@@ -47,7 +47,7 @@ function notes({ title, tag, previous, file, commits }) {
     return parts.join('\n\n') + '\n';
 }
 
-function plan(ref, published, explicitTarget = false) {
+function plan(ref, published) {
     const files = lines(git('ls-tree', '-r', '--name-only', ref, '--', 'scripts/'));
     const releases = [];
     const seen = new Set();
@@ -70,9 +70,13 @@ function plan(ref, published, explicitTarget = false) {
             continue;
         }
 
-        // CI 重跑或仅改文档时仍定位到实际引入该脚本版本的提交。
-        const target = explicitTarget ? ref : git('log', '-1', '--first-parent', '--format=%H', ref, '--', path);
-        if (tags.includes(tag) && git('rev-list', '-1', tag) !== target) throw new Error('标签指向不同提交 ' + tag);
+        // 让 Actions 为本次测试的提交创建新标签。补发历史标签时只接受内容一致的祖先。
+        const tagged = tags.includes(tag);
+        const target = tagged ? git('rev-list', '-1', tag) : ref;
+        if (tagged && (!git('tag', '--merged', ref, '--list', tag)
+            || git('rev-parse', tag + ':' + path) !== git('rev-parse', ref + ':' + path))) {
+            throw new Error('标签指向不同提交或脚本内容不一致 ' + tag);
+        }
         const reachable = new Set(lines(git('tag', '--merged', target, '--list', prefix + '*')));
         const previous = tags.find(t => published.has(t) && reachable.has(t) && /^\d+\.\d+\.\d+$/.test(t.slice(prefix.length)));
         if (previous && version.localeCompare(previous.slice(prefix.length), 'en', { numeric: true }) <= 0) {
@@ -82,12 +86,12 @@ function plan(ref, published, explicitTarget = false) {
         const commits = lines(git('log', '--format=%H %s', range, '--', 'scripts/' + slug + '/', 'tests/' + slug + '.test.cjs'));
         const title = name + ' v' + version;
         const file = basename(path);
-        releases.push({ title, tag, target, file, data, body: notes({ title, tag, previous, file, commits }) });
+        releases.push({ title, tag, target, tagged, file, data, body: notes({ title, tag, previous, file, commits }) });
     }
     return releases;
 }
 
-function publish({ title, tag, target, file, data, body }) {
+function publish({ title, tag, target, tagged, file, data, body }) {
     const dir = mkdtempSync(join(tmpdir(), 'userscript-release-'));
     try {
         const asset = join(dir, file);
@@ -96,8 +100,9 @@ function publish({ title, tag, target, file, data, body }) {
         writeFileSync(asset + '.sha256', createHash('sha256').update(data).digest('hex') + '  ' + file + '\n');
         writeFileSync(markdown, body);
         // gh 在发布时为指定 SHA 创建缺失的标签，无需给 checkout 持久写权限。
+        const targetArgs = tagged ? ['--verify-tag'] : ['--target', target];
         console.log(gh('release', 'create', tag, asset, asset + '.sha256', '--repo', repository,
-            '--target', target, '--title', title, '--notes-file', markdown));
+            ...targetArgs, '--title', title, '--notes-file', markdown));
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
@@ -111,7 +116,7 @@ if (require.main === module) {
     const ref = args[0] || git('rev-parse', 'HEAD');
     const published = new Set(lines(gh('api', '--paginate', 'repos/' + repository + '/releases?per_page=100',
         '--jq', '.[] | select(.draft == false and .prerelease == false) | .tag_name')));
-    for (const release of plan(ref, published, Boolean(args.length))) {
+    for (const release of plan(ref, published)) {
         console.log(release.tag, release.target, release.title);
         if (publishNow) publish(release);
         else console.log(release.body);
