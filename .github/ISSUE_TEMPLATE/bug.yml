@@ -1,0 +1,23 @@
+name: 问题反馈
+description: 报告脚本异常或网站兼容问题
+body:
+  - type: input
+    id: script
+    attributes:
+      label: 脚本名称和版本
+      placeholder: 网址净化助手 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 浏览器和脚本管理器版本
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤、预期结果和实际结果
+      description: 请说明相关开关状态。粘贴网址或截图前请移除账号、订单号、令牌、追踪参数值和其他私人信息。
+    validations:
+      required: true

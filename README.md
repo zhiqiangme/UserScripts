@@ -17,8 +17,8 @@
 浏览器测试使用 Node.js、Playwright Core 和本机 Chrome。只运行油猴脚本时无需安装测试依赖。
 
 ```powershell
-npm install --no-save --package-lock=false playwright-core
-node --test tests/url-cleaner.test.cjs
+npm ci
+npm test
 ```
 
 使用 Edge 测试时，在运行测试之前设置 `$env:BROWSER = 'msedge'`。测试在本机模拟网页响应、油猴菜单和剪贴板接口，不会访问真实商品或改写系统剪贴板。
