@@ -2,9 +2,9 @@
 // @name         网址净化助手
 // @name:en      URL Cleaner
 // @namespace    https://github.com/zhiqiangme/UserScripts
-// @version      1.0.0
-// @description  精简淘宝、天猫地址栏和网页中的商品链接，支持保留规格、复制链接和独立开关。
-// @description:en Clean Taobao and Tmall product URLs in the address bar and on the page. Copy links with or without the selected SKU.
+// @version      1.1.0
+// @description  精简淘宝、天猫商品链接和淘宝首页、购物车、已买到的商品、收藏夹网址，支持保留规格、复制商品链接和独立开关。
+// @description:en Clean Taobao and Tmall product links and Taobao home, cart, purchases and favorites URLs. Copy product links with or without the selected SKU.
 // @author       zhiqiangme
 // @license      MIT
 // @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/url-cleaner
@@ -30,16 +30,22 @@
     // 这些页面可能嵌有带回跳参数的商品链接，保留整个页面的原始行为。
     if (/^(login|passport|auth|oauth|pay|cashier|trade|buy|order)\./i.test(location.hostname)) return;
 
-    // 仅精确匹配商品详情路由。增加站点时同步检查上面的 @match 范围。
-    const rules = new Map([
+    // 精确匹配域名和路径，避免把订单列表规则用于交易详情或结算页。
+    const productRules = new Map([
         ['item.taobao.com/item.htm', { product: 'id', variant: 'skuId' }],
         ['detail.tmall.com/item.htm', { product: 'id', variant: 'skuId' }],
+    ]);
+    const navigationRules = new Map([
+        ['www.taobao.com/', /^spm(?:=|$)/],
+        ['cart.taobao.com/cart.htm', /^(?:(?:spm|ad_id|am_id|cm_id|pm_id)(?:=|$)|from=mini$)/],
+        ['buyertrade.taobao.com/trade/itemlist/list_bought_items.htm', /^spm(?:=|$)/],
+        ['i.taobao.com/my_itaobao/itao-tool/collect', /^spm(?:=|$)/],
     ]);
 
     const defaults = { address: true, links: true, sku: true };
     const settings = { ...defaults, ...GM_getValue('settings', {}) };
 
-    function productLink(href, includeVariant = true, base) {
+    function cleanLink(href, includeVariant, base) {
         let url;
         try {
             url = new URL(href, base);
@@ -47,8 +53,10 @@
             return null;
         }
         if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.port) return null;
-        const rule = rules.get(url.host + url.pathname);
-        if (!rule) return null;
+        const route = url.host + url.pathname;
+        const rule = productRules.get(route);
+        const tracking = navigationRules.get(route);
+        if (!rule && !tracking) return null;
 
         const params = url.searchParams;
         // 签名、回跳、优惠和特殊交易可能依赖完整查询串，整条跳过。
@@ -57,6 +65,15 @@
                 || /coupon|voucher|promotion|activity|discount|subsidy|presale|groupbuy|seckill|^(bizScene|itemType|skuProperties|quantity)$/i.test(key)) {
                 return null;
             }
+        }
+
+        if (tracking) {
+            // 按原始字段过滤，避免重新编码订单筛选条件、重复参数和无值标记。
+            const fields = url.search.slice(1).split('&');
+            const kept = fields.filter(field => !tracking.test(field));
+            if (kept.length === fields.length) return null;
+            url.search = kept.join('&');
+            return { href: url.href, isProduct: false };
         }
 
         const ids = params.getAll(rule.product);
@@ -68,7 +85,7 @@
         url.search = '';
         url.searchParams.set(rule.product, ids[0]);
         if (includeVariant && variants.length) url.searchParams.set(rule.variant, variants[0]);
-        return url.href;
+        return { href: url.href, isProduct: true };
     }
 
     // 仅在内存里记录本页被改写的值。站点换了商品或规格时，旧值立即失效。
@@ -82,8 +99,8 @@
 
     function cleanAddress() {
         const original = sourceAddress();
-        const product = productLink(original, settings.sku);
-        const clean = settings.address ? product : original;
+        const link = cleanLink(original, settings.sku);
+        const clean = settings.address ? link?.href : original;
         if (clean && clean !== location.href) {
             try {
                 history.replaceState(history.state, '', clean);
@@ -93,7 +110,7 @@
                 console.warn('网址净化助手无法修改地址栏', error.name);
             }
         }
-        updateCopyMenu(Boolean(product));
+        updateCopyMenu(Boolean(link?.isProduct));
     }
 
     function cleanAnchor(anchor) {
@@ -104,7 +121,7 @@
         if (!original?.trim() || original.trimStart().startsWith('#')) return;
         let target = original;
         if (settings.links && !anchor.hasAttribute('download')) {
-            const clean = productLink(original, settings.sku, document.baseURI);
+            const clean = cleanLink(original, settings.sku, document.baseURI)?.href;
             if (clean && (previous || clean !== anchor.href)) target = clean;
         }
         if (raw === target) return;
@@ -134,10 +151,10 @@
     }
 
     function copyProduct(includeVariant) {
-        const link = productLink(sourceAddress(), includeVariant);
-        if (!link) return notify('当前链接无法精简');
+        const link = cleanLink(sourceAddress(), includeVariant);
+        if (!link?.isProduct) return notify('当前链接无法精简');
         try {
-            GM_setClipboard(link, 'text', () => notify('已复制商品链接'));
+            GM_setClipboard(link.href, 'text', () => notify('已复制商品链接'));
         } catch {
             notify('复制失败，请检查剪贴板权限');
         }

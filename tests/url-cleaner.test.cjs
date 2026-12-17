@@ -53,6 +53,65 @@ async function open(t, url, html = '', fallback = false, settings = {}) {
     return page;
 }
 
+const home = 'https://www.taobao.com/';
+const cart = 'https://cart.taobao.com/cart.htm';
+const purchases = 'https://buyertrade.taobao.com/trade/itemlist/list_bought_items.htm';
+const favorites = 'https://i.taobao.com/my_itaobao/itao-tool/collect';
+const cartQuery = '?spm=demo&from=mini&ad_id=&am_id=&cm_id=&pm_id=sample';
+
+for (const [name, base, query] of [
+    ['购物车', cart, cartQuery],
+    ['已买到的商品', purchases, '?spm=demo/path.bought.1'],
+    ['收藏夹', favorites, '?spm=demo.boughtlist'],
+    ['淘宝首页', home, '?spm=demo.collect'],
+]) {
+    test(name + '净化地址栏和网页链接，关闭后恢复，不显示商品复制菜单', async t => {
+        const url = base + query;
+        const page = await open(t, url, '<a href="' + url + '">入口</a>');
+        assert.equal(page.url(), base);
+        assert.equal(await page.locator('a').getAttribute('href'), base);
+        assert.deepEqual(await page.evaluate(() => copyCommands()), []);
+        assert.deepEqual(await page.evaluate(() => [history.length - initialLength, history.state]), [0, { page: 1 }]);
+        await page.evaluate(() => {
+            commands['✅ 自动净化地址栏']();
+            commands['✅ 自动净化网页链接']();
+        });
+        assert.equal(page.url(), url);
+        assert.equal(await page.locator('a').getAttribute('href'), url);
+    });
+}
+
+test('订单筛选和同页翻页保留原始编码、重复参数、无值标记和锚点', async t => {
+    const page = await open(t, purchases + '?spm=x&page=2&q=A%20B~C&tag=a&spm=y&tag=b&flag#list');
+    assert.equal(page.url(), purchases + '?page=2&q=A%20B~C&tag=a&tag=b&flag#list');
+    await page.evaluate(() => history.pushState({ page: 3 }, '', '?page=3&spm=z&status=paid#top'));
+    assert.equal(page.url(), purchases + '?page=3&status=paid#top');
+    assert.deepEqual(await page.evaluate(() => history.state), { page: 3 });
+});
+
+test('动态导航只清理指定路径和来源，保留交易、签名和其他参数', async t => {
+    const page = await open(t, home);
+    const keep = [
+        cart + '?spm=x&signature=demo',
+        cart + '?spm=x&redirect_url=demo',
+        'https://cart.taobao.com/checkout.htm?spm=x&from=mini',
+        'https://buyertrade.taobao.com/trade/detail.htm?spm=x',
+        favorites + '/other?spm=x',
+        home + 'search?spm=x',
+    ];
+    await page.evaluate(urls => {
+        for (const url of urls) {
+            const a = document.createElement('a');
+            a.href = url;
+            document.body.append(a);
+        }
+    }, [...keep, cart + '?spm=x&from=other&ad_id=demo&spm_id=keep#cart',
+        favorites + '?spm=x&from=mini&pm_id=keep', '//www.taobao.com/?spm=x#top', original]);
+    assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.href)), [
+        ...keep, cart + '?from=other&spm_id=keep#cart', favorites + '?from=mini&pm_id=keep', home + '#top', selected,
+    ]);
+});
+
 test('淘宝原始网址、两种复制模式及历史状态', async t => {
     const page = await open(t, original);
     assert.equal(page.url(), selected);
