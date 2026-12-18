@@ -5,20 +5,23 @@
 | 脚本 | 适用网站 | 功能 | 版本 | 安装 |
 | --- | --- | --- | --- | --- |
 | [网址净化助手](scripts/url-cleaner/README.md) | 淘宝、天猫、哔哩哔哩 | 精简 B 站视频链接、商品链接及淘宝首页、购物车、已买到的商品和收藏夹网址 | 1.2.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/611356) · [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js) |
+| [淘宝天猫商品页验证码弹窗关闭助手](scripts/taobao-popup-closer/README.md) | 淘宝、天猫商品详情页 | 自动点击验证码弹窗的关闭按钮，逐层关闭重叠弹窗 | 1.0.0 | [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/taobao-popup-closer/taobao-popup-closer.user.js) |
 
 ![网址净化助手处理同一商品链接的两种结果](scripts/url-cleaner/assets/example.png)
 
 ## 安装
 
 1. 安装并启用 [Tampermonkey](https://www.tampermonkey.net/)。
-2. 选择一个安装渠道。推荐打开 Greasy Fork 页面并点击“安装此脚本”，也可通过 GitHub 直接安装。在脚本管理器中核对站点和权限后确认安装。
-3. 刷新目标网页，点击浏览器工具栏中的 Tampermonkey 图标调整设置。
+2. 使用上表中对应的 GitHub 链接安装。有 Greasy Fork 链接的脚本也可以在该页面点击“安装此脚本”。在脚本管理器中核对站点和权限后确认安装。
+3. 刷新目标网页。支持设置的脚本可通过浏览器工具栏中的 Tampermonkey 菜单调整。
 
-两个渠道提供同一份脚本，任选其一即可。已通过 GitHub 安装的用户无需重新安装。
+同一脚本只需选择一个渠道安装。
 
 ## 隐私与反馈
 
 网址净化助手在本地处理链接，只持久保存功能开关。脚本不读取剪贴板，不上传浏览记录，不插入广告或返利链接。点击复制命令时才写入剪贴板。
+
+弹窗关闭助手只检查商品页上的弹窗和关闭控件，不读取验证码框架内的内容，不保存或上传数据。
 
 [反馈问题](https://github.com/zhiqiangme/UserScripts/issues/new/choose)时，请提供浏览器、脚本管理器和脚本版本，以及能复现问题的操作步骤。请用示例值替换网址中的跟踪标识、令牌等私人信息。
 
