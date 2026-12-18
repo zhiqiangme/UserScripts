@@ -58,12 +58,15 @@ const cart = 'https://cart.taobao.com/cart.htm';
 const purchases = 'https://buyertrade.taobao.com/trade/itemlist/list_bought_items.htm';
 const favorites = 'https://i.taobao.com/my_itaobao/itao-tool/collect';
 const cartQuery = '?spm=demo&from=mini&ad_id=&am_id=&cm_id=&pm_id=sample';
+const bilibili = 'https://www.bilibili.com';
+const video = bilibili + '/video/BV1U8mQz8EBr';
 
 for (const [name, base, query] of [
     ['购物车', cart, cartQuery],
     ['已买到的商品', purchases, '?spm=demo/path.bought.1'],
     ['收藏夹', favorites, '?spm=demo.boughtlist'],
     ['淘宝首页', home, '?spm=demo.collect'],
+    ['B 站视频', video, '/?trackid=web_pegasus_0.router-web-pegasus-demo.123.456'],
 ]) {
     test(name + '净化地址栏和网页链接，关闭后恢复，不显示商品复制菜单', async t => {
         const url = base + query;
@@ -80,6 +83,36 @@ for (const [name, base, query] of [
         assert.equal(await page.locator('a').getAttribute('href'), url);
     });
 }
+
+test('B 站同页切换视频保留分 P、播放时间、原始编码和评论锚点', async t => {
+    const page = await open(t, video + '/');
+    assert.equal(page.url(), video);
+    await page.evaluate(() => history.pushState({ part: 2 }, '',
+        '/video/av12345/?trackid=x&p=2&spm_id_from=y&t=90&vd_source=z&q=A%20B~C&trackid#reply123'));
+    assert.equal(page.url(), bilibili + '/video/av12345?p=2&t=90&q=A%20B~C#reply123');
+    assert.deepEqual(await page.evaluate(() => history.state), { part: 2 });
+});
+
+test('B 站首页动态视频链接只清理指定域名和路径，跳过签名及回跳链接', async t => {
+    const url = bilibili + '/?trackid=keep';
+    const page = await open(t, url);
+    const keep = [
+        '/bangumi/play/ep123?trackid=x', '/video/BVshort/?trackid=x',
+        video + '/other?trackid=x', video + '/?trackid=x&sign=demo',
+        video + '/?trackid=x&redirect_url=demo', video + '?trackid_extra=x',
+        'https://www.bilibili.com.example.com/video/av123/?trackid=x',
+    ];
+    await page.evaluate(links => {
+        for (const href of links) {
+            const anchor = document.createElement('a');
+            anchor.setAttribute('href', href);
+            document.body.append(anchor);
+        }
+    }, [...keep, '/video/BV1U8mQz8EBr?trackid=x&p=3']);
+    assert.equal(page.url(), url);
+    assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.getAttribute('href'))),
+        [...keep, video + '?p=3']);
+});
 
 test('订单筛选和同页翻页保留原始编码、重复参数、无值标记和锚点', async t => {
     const page = await open(t, purchases + '?spm=x&page=2&q=A%20B~C&tag=a&spm=y&tag=b&flag#list');
@@ -263,6 +296,7 @@ test('脚本管理器 urlchange 事件和动态下载链接', async t => {
 });
 
 test('安装文件声明完整权限，两个更新地址指向同一份脚本', () => {
+    assert.match(script, /^\/\/ @match\s+\*:\/\/www\.bilibili\.com\/\*$/m);
     const grants = new Set([...script.matchAll(/^\/\/ @grant\s+(\S+)/gm)].map(m => m[1]));
     const used = new Set(script.match(/\bGM_\w+(?=\()|window\.onurlchange(?= )/g));
     assert.deepEqual(grants, used);

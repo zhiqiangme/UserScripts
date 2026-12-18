@@ -4,7 +4,7 @@
 
 | 脚本 | 适用网站 | 功能 | 版本 | 安装 |
 | --- | --- | --- | --- | --- |
-| [网址净化助手](scripts/url-cleaner/README.md) | 淘宝、天猫 | 精简商品链接及淘宝首页、购物车、已买到的商品和收藏夹网址 | 1.1.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/611356) · [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js) |
+| [网址净化助手](scripts/url-cleaner/README.md) | 淘宝、天猫、哔哩哔哩 | 精简 B 站视频链接、商品链接及淘宝首页、购物车、已买到的商品和收藏夹网址 | 1.2.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/611356) · [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js) |
 
 ![网址净化助手处理同一商品链接的两种结果](scripts/url-cleaner/assets/example.png)
 

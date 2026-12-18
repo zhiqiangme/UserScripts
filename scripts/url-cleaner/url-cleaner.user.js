@@ -2,9 +2,9 @@
 // @name         网址净化助手
 // @name:en      URL Cleaner
 // @namespace    https://github.com/zhiqiangme/UserScripts
-// @version      1.1.0
-// @description  精简淘宝、天猫商品链接和淘宝首页、购物车、已买到的商品、收藏夹网址，支持保留规格、复制商品链接和独立开关。
-// @description:en Clean Taobao and Tmall product links and Taobao home, cart, purchases and favorites URLs. Copy product links with or without the selected SKU.
+// @version      1.2.0
+// @description  精简 B 站视频、淘宝和天猫商品链接及淘宝常用页面网址，保留视频分 P 和播放时间，支持复制商品链接和独立开关。
+// @description:en Clean Bilibili video links, Taobao and Tmall product links and common Taobao URLs. Keep video parts and timestamps. Copy product links with or without the selected SKU.
 // @author       zhiqiangme
 // @license      MIT
 // @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/url-cleaner
@@ -14,6 +14,7 @@
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2210%22%20fill%3D%22%23075c59%22%2F%3E%3Cpath%20d%3D%22M13%2019l-4%204a6%206%200%200%200%208%208l5-5m5-5%204-4a6%206%200%200%200-8-8l-5%205M15%2025l10-10%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20fill%3D%22%23b9f37b%22%20d%3D%22M11%204l2%205%205%202-5%202-2%205-2-5-5-2%205-2z%22%2F%3E%3C%2Fsvg%3E
 // @match        *://*.taobao.com/*
 // @match        *://*.tmall.com/*
+// @match        *://www.bilibili.com/*
 // @run-at       document-end
 // @noframes
 // @grant        GM_registerMenuCommand
@@ -41,6 +42,8 @@
         ['buyertrade.taobao.com/trade/itemlist/list_bought_items.htm', /^spm(?:=|$)/],
         ['i.taobao.com/my_itaobao/itao-tool/collect', /^spm(?:=|$)/],
     ]);
+    const videoRoute = /^www\.bilibili\.com\/video\/(?:BV[0-9A-Za-z]{10}|av\d+)\/?$/;
+    const videoTracking = /^(?:trackid|spm_id_from|vd_source)(?:=|$)/;
 
     const defaults = { address: true, links: true, sku: true };
     const settings = { ...defaults, ...GM_getValue('settings', {}) };
@@ -55,7 +58,8 @@
         if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.port) return null;
         const route = url.host + url.pathname;
         const rule = productRules.get(route);
-        const tracking = navigationRules.get(route);
+        const isVideo = videoRoute.test(route);
+        const tracking = isVideo ? videoTracking : navigationRules.get(route);
         if (!rule && !tracking) return null;
 
         const params = url.searchParams;
@@ -68,11 +72,13 @@
         }
 
         if (tracking) {
-            // 按原始字段过滤，避免重新编码订单筛选条件、重复参数和无值标记。
+            // 按原始字段过滤，保留分 P、播放时间、订单筛选等参数的编码及顺序。
+            const original = url.href;
+            if (isVideo) url.pathname = url.pathname.replace(/\/$/, '');
             const fields = url.search.slice(1).split('&');
             const kept = fields.filter(field => !tracking.test(field));
-            if (kept.length === fields.length) return null;
-            url.search = kept.join('&');
+            if (kept.length !== fields.length) url.search = kept.join('&');
+            if (url.href === original) return null;
             return { href: url.href, isProduct: false };
         }
 
