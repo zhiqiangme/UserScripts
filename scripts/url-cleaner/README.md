@@ -1,4 +1,4 @@
-**网址净化助手** 会精简哔哩哔哩（B 站）视频链接、淘宝和天猫的商品网址，以及淘宝首页、购物车、已买到的商品和收藏夹链接。分享视频时保留分 P 和播放时间，分享商品时可以选择是否保留颜色或尺寸。
+**网址净化助手** 会精简淘宝、天猫常用页面和哔哩哔哩（B 站）视频链接。查订单时保留订单号，搜索时保留关键词和筛选条件，分享视频时保留分 P 和播放时间。分享商品时可以选择是否保留颜色或尺寸。
 
 [Greasy Fork 安装页](https://greasyfork.org/zh-CN/scripts/611356) · [项目主页](https://github.com/zhiqiangme/UserScripts) · [反馈问题](https://github.com/zhiqiangme/UserScripts/issues)
 
@@ -29,21 +29,35 @@
 - 原链接 `https://www.bilibili.com/video/BV1U8mQz8EBr/?trackid=demo`
 - 精简后 `https://www.bilibili.com/video/BV1U8mQz8EBr`
 
-### 淘宝导航链接
+### 淘宝、天猫的订单与个人中心
 
-以下页面会移除 `spm`，保留分页、筛选、页面锚点和其他未列出的参数。购物车的两个入口都会保留各自的路径，并移除 `from=mini`、`ad_id`、`am_id`、`cm_id` 和 `pm_id`。
+以下查看页面只移除 `spm`，保留订单号、物流编号、分页、筛选和锚点。精简后的链接仍可能包含个人信息，请勿公开分享订单或物流链接。
 
-- [购物车](https://cart.taobao.com/)（也支持 [cart.htm 入口](https://cart.taobao.com/cart.htm)）
-- [已买到的商品](https://buyertrade.taobao.com/trade/itemlist/list_bought_items.htm)
-- [收藏夹](https://i.taobao.com/my_itaobao/itao-tool/collect)
-- [淘宝首页](https://www.taobao.com/)
+- [已买到的商品](https://buyertrade.taobao.com/trade/itemlist/list_bought_items.htm)、淘宝订单详情、物流详情。订单详情仅匹配 `trade.taobao.com/trade/detail/trade_order_detail.htm`，并要求存在唯一的纯数字 `biz_order_id`。
+- [我的淘宝](https://i.taobao.com/my_itaobao)、[收藏夹](https://i.taobao.com/my_itaobao/itao-tool/collect)、[足迹](https://i.taobao.com/my_itaobao/itao-tool/footMark)、[优惠券](https://i.taobao.com/my_itaobao/coupon)、[关注店铺](https://i.taobao.com/my_itaobao/subscription)、[买过的店](https://i.taobao.com/my_itaobao/boughtshops)，以及部分评价、淘金币和帮助中心页面。
+
+[购物车](https://cart.taobao.com/)、[cart.htm 入口](https://cart.taobao.com/cart.htm) 和天猫购物车还会移除 `from=mini`、`ad_id`、`am_id`、`cm_id` 和 `pm_id`，保留其他来源值和原始路径。
+
+### 搜索、店铺与频道
+
+以下页面只清理 `spm`、`scm`、`scm_id`、`scm-url`、`pvid` 和 `utparam`。保留搜索词的原始编码、排序、价格区间、分类、分页和其他参数。
+
+- 淘宝和天猫首页、淘宝商品和店铺搜索、天猫搜索结果。
+- 数字店铺域名的首页，店铺的 `index.htm`、`search.htm`、分类页、店铺展示页和部分自定义页面。
+- 天猫超市、聚划算、淘抢购、直播、排行榜等部分频道，以及部分淘宝海外站和移动端页面。
+
+例如，`https://s.taobao.com/search?spm=demo&q=book&sort=sale-desc&s=44` 会精简为 `https://s.taobao.com/search?q=book&sort=sale-desc&s=44`。
 
 ### 商品详情链接
 
 - `item.taobao.com/item.htm` 和 `detail.tmall.com/item.htm` 默认保留数字形式的 `id`、`skuId` 和页面锚点。切换规格时，脚本以网址变化为准，无法读取只在界面中变更的规格。
-- 跳过内嵌框架、常见登录和交易子域名、下载链接、缺失或重复的商品 ID、异常 SKU，以及识别出的签名、授权、优惠券、预售和活动链接。
+- 缺失或重复的商品 ID、异常 SKU 会使链接保持原样。
 - **特殊优惠仍可能受影响。** 符合净化条件的商品详情链接会删除其余查询参数。需要完整保留活动或来源信息时，请在打开原始链接前关闭两项自动净化功能。
-- 页面内只修改普通链接的 `href`。短链接、点击时临时生成的跳转地址，以及页面加载时已经发出的网络请求不在处理范围内。
+
+### 跳过的链接
+
+- 不处理登录、提交订单、付款和退款等操作页。遇到可识别的签名、授权、回跳、优惠券、预售或活动参数，整条链接保持原样。
+- 页面内只修改普通链接的 `href`，跳过内嵌框架和下载链接。短链接、点击时临时生成的跳转地址，以及页面加载时已经发出的网络请求不在处理范围内。
 
 ## 权限与隐私
 

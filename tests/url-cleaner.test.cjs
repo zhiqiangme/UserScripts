@@ -57,6 +57,8 @@ const home = 'https://www.taobao.com/';
 const cartRoot = 'https://cart.taobao.com/';
 const cart = cartRoot + 'cart.htm';
 const purchases = 'https://buyertrade.taobao.com/trade/itemlist/list_bought_items.htm';
+const detail = 'https://trade.taobao.com/trade/detail/trade_order_detail.htm';
+const orderId = 'biz_order_id=9007199254740993123';
 const favorites = 'https://i.taobao.com/my_itaobao/itao-tool/collect';
 const cartQuery = '?spm=demo&from=mini&ad_id=&am_id=&cm_id=&pm_id=sample';
 const bilibili = 'https://www.bilibili.com';
@@ -194,10 +196,85 @@ test('登录页面及签名商品地址不被改写', async t => {
     assert.deepEqual(await page.evaluate(() => copyCommands()), []);
 });
 
-test('搜索页保持原样，处理静态、动态及被改写的商品链接', async t => {
+test('订单详情只清理 spm，保留长订单号、其他参数及历史状态', async t => {
+    const url = detail + '?spm=demo&' + orderId;
+    const page = await open(t, url);
+    assert.equal(page.url(), detail + '?' + orderId);
+    assert.deepEqual(await page.evaluate(() => copyCommands()), []);
+    await page.evaluate(() => history.pushState({ view: 2 }, '',
+        '?spm=x&biz_order_id=00001234567890123456&scm=keep&view=A%20B#logistics'));
+    assert.equal(page.url(), detail + '?biz_order_id=00001234567890123456&scm=keep&view=A%20B#logistics');
+    assert.deepEqual(await page.evaluate(() => history.state), { view: 2 });
+    await page.evaluate(() => commands['✅ 自动净化地址栏']());
+    assert.equal(page.url(), detail + '?spm=x&biz_order_id=00001234567890123456&scm=keep&view=A%20B#logistics');
+});
+
+test('订单列表中动态生成的详情和物流链接可净化，付款、退款和异常订单原样保留', async t => {
+    const page = await open(t, purchases);
+    const keep = [
+        detail + '?spm=x', detail + '?spm=x&biz_order_id=bad',
+        detail + '?spm=x&' + orderId + '&biz_order_id=1',
+        detail + '?spm=x&' + orderId + '&signature=demo',
+        detail + '?spm=x&' + orderId + '&return_url=demo',
+        'https://trade.taobao.com/trade/pay.htm?spm=x&' + orderId,
+        'https://trade.taobao.com/trade/refund.htm?spm=x&' + orderId,
+        'https://trade.taobao.com/trade/detail/trade_order_detail.htm/other?spm=x&' + orderId,
+        'https://buy.taobao.com/index.htm?spm=x', 'https://refund.taobao.com/search.htm?spm=x',
+        'https://trade.taobao.com.example.com/trade/detail/trade_order_detail.htm?spm=x&' + orderId,
+        'https://wuliu.taobao.com/user/order_detail_new.htm?spm=x&token=demo',
+    ];
+    const logistics = 'https://wuliu.taobao.com/user/order_detail_new.htm?trade_id=123&mailNo=00123';
+    await page.evaluate(urls => {
+        for (const href of urls) document.body.append(Object.assign(document.createElement('a'), { href }));
+    }, [...keep, detail + '?spm=x&' + orderId, logistics + '&spm=x']);
+    assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.href)),
+        [...keep, detail + '?' + orderId, logistics]);
+});
+
+test('非查看类交易页面不改写地址栏和页面中的链接', async t => {
+    const url = 'https://trade.taobao.com/trade/confirm.htm?spm=x';
+    const page = await open(t, url, '<a href="' + original + '">商品</a>');
+    assert.equal(page.url(), url);
+    assert.equal(await page.locator('a').getAttribute('href'), original);
+    assert.deepEqual(await page.evaluate(() => Object.keys(commands)), []);
+});
+
+test('个人中心、足迹、收藏、关注、优惠券和帮助页只清理 spm', async t => {
+    const routes = [
+        'i.taobao.com/my_itaobao', 'i.taobao.com/my_itaobao/itao-tool/footMark',
+        'i.taobao.com/my_itaobao/coupon', 'i.taobao.com/my_itaobao/subscription/',
+        'i.taobao.com/my_itaobao/boughtshops', 'shoucang.taobao.com/shop_collect_list.htm',
+        'shoucang.taobao.com/item_collect.htm', 'rate.taobao.com/myRate.htm',
+        'consumerservice.taobao.com/online-help', 'helpcenter.tmall.com/servicehall/home',
+    ];
+    const urls = routes.map(route => 'https://' + route + '?page=3&scm=keep&flag');
+    const page = await open(t, urls[0] + '&spm=x', urls.map(u => '<a href="' + u + '&spm=x">入口</a>').join(''));
+    assert.equal(page.url(), urls[0]);
+    assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.href)), urls);
+});
+
+test('淘宝天猫搜索、店铺和频道保留查询词编码、分类、排序、筛选和分页', async t => {
+    const routes = [
+        'www.tmall.com/', 'chaoshi.tmall.com/', 's.taobao.com/list', 'shopsearch.taobao.com/search',
+        'list.tmall.com/search_product.htm', 'shop12345.taobao.com/', 'shop12345.taobao.com/shop/view_shop.htm',
+        'example.taobao.com/search.htm', 'example.tmall.com/index.htm', 'example.tmall.com/category-123.htm',
+        'example.tmall.com/page/items.htm', 'tbzb.taobao.com/', 'world.taobao.com/item/123.htm',
+        'h5.m.taobao.com/awp/core/detail.htm', 'detail.m.tmall.com/item.htm', 's.m.taobao.com/h5',
+        'huodong.taobao.com/wow/z/tbhome/tbpc-venue/ranklist',
+    ];
+    const filters = '?q=%CA%D6%BB%FA+X%20Y&sort=sale-desc&s=88&cat=10&id=5&skuId=11&tag=1&tag=2';
+    const track = '&spm=x&pvid=x&scm=x&scm_id=x&scm-url=x&utparam=x';
+    const urls = routes.map(route => 'https://' + route + filters);
+    const page = await open(t, urls[4] + track, urls.map(u => '<a href="' + u + track + '#list">入口</a>').join(''));
+    assert.equal(page.url(), urls[4]);
+    assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.href)), urls.map(u => u + '#list'));
+    assert.deepEqual(await page.evaluate(() => copyCommands()), []);
+});
+
+test('搜索页去掉追踪参数，处理静态、动态及被改写的商品链接', async t => {
     const search = 'https://s.taobao.com/search?q=abc&spm=a';
     const page = await open(t, search, '<a href="' + original + '">商品</a>');
-    assert.equal(page.url(), search);
+    assert.equal(page.url(), 'https://s.taobao.com/search?q=abc');
     assert.equal(await page.locator('a').getAttribute('href'), selected);
     await page.evaluate(() => {
         document.body.insertAdjacentHTML('beforeend', '<div><a href="//detail.tmall.com/item.htm?spm=x&id=22#reviews">天猫</a></div>');

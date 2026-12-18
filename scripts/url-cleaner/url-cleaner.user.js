@@ -2,9 +2,9 @@
 // @name         网址净化助手
 // @name:en      URL Cleaner
 // @namespace    https://github.com/zhiqiangme/UserScripts
-// @version      1.2.1
-// @description  精简 B 站视频、淘宝和天猫商品链接及淘宝常用页面网址，保留视频分 P 和播放时间，支持复制商品链接和独立开关。
-// @description:en Clean Bilibili video links, Taobao and Tmall product links and common Taobao URLs. Keep video parts and timestamps. Copy product links with or without the selected SKU.
+// @version      1.3.0
+// @description  精简淘宝、天猫的商品、搜索、店铺、个人中心、订单详情和物流链接，以及 B 站视频链接。保留订单号、筛选条件和播放进度，支持复制商品链接。
+// @description:en Clean Taobao and Tmall product, search, shop, account, order and logistics links and Bilibili video links. Keep order IDs, filters and playback times.
 // @author       zhiqiangme
 // @license      MIT
 // @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/url-cleaner
@@ -28,8 +28,20 @@
 (() => {
     'use strict';
 
-    // 这些页面可能嵌有带回跳参数的商品链接，保留整个页面的原始行为。
-    if (/^(login|passport|auth|oauth|pay|cashier|trade|buy|order)\./i.test(location.hostname)) return;
+    const orderDetail = 'trade.taobao.com/trade/detail/trade_order_detail.htm';
+    const boughtItems = '/trade/itemlist/list_bought_items.htm';
+    const orderRoutes = new Set([
+        orderDetail, 'trade.taobao.com' + boughtItems, 'buyertrade.taobao.com' + boughtItems,
+    ]);
+
+    // 交易域名只放行明确的查看页。页面本身和其他页面指向它的链接使用相同边界。
+    function protectedPage(url) {
+        if (/^(?:trade|buyertrade)\./i.test(url.hostname)) {
+            return !orderRoutes.has(url.host + url.pathname);
+        }
+        return /^(?:login|reg|passport|auth|oauth|pay|cashier|buy|order|checkout|refund|tousu|dispute)\./i.test(url.hostname);
+    }
+    if (protectedPage(location)) return;
 
     // 精确匹配域名和路径，避免把订单列表规则用于交易详情或结算页。
     const productRules = new Map([
@@ -37,13 +49,53 @@
         ['detail.tmall.com/item.htm', { product: 'id', variant: 'skuId' }],
     ]);
     const cartTracking = /^(?:(?:spm|ad_id|am_id|cm_id|pm_id)(?:=|$)|from=mini$)/;
-    const navigationRules = new Map([
-        ['www.taobao.com/', /^spm(?:=|$)/],
-        ['cart.taobao.com/', cartTracking],
-        ['cart.taobao.com/cart.htm', cartTracking],
-        ['buyertrade.taobao.com/trade/itemlist/list_bought_items.htm', /^spm(?:=|$)/],
-        ['i.taobao.com/my_itaobao/itao-tool/collect', /^spm(?:=|$)/],
+    const spmOnly = /^spm(?:=|$)/;
+    const browseTracking = /^(?:spm|scm|scm_id|scm-url|pvid|utparam)(?:=|$)/;
+    const accountRoutes = new Set([
+        'i.taobao.com/', 'i.taobao.com/my_itaobao', 'i.taobao.com/my_itaobao/itao-tool/collect',
+        'i.taobao.com/my_itaobao/itao-tool/footMark', 'i.taobao.com/my_itaobao/coupon',
+        'i.taobao.com/my_itaobao/subscription', 'i.taobao.com/my_itaobao/boughtshops',
+        'shoucang.taobao.com/item_collect.htm', 'shoucang.taobao.com/shop_collect_list.htm',
+        'footmark.taobao.com/', 'footmark.taobao.com/footmark.htm', 'taojinbi.taobao.com/',
+        'rate.taobao.com/myRate.htm', 'rate.taobao.com/user-rate.htm',
+        'wuliu.taobao.com/user/order_detail_new', 'wuliu.taobao.com/user/order_detail_new.htm',
+        'wuliu.taobao.com/user/order_detail.htm',
+        'consumerservice.taobao.com/', 'consumerservice.taobao.com/online-help',
+        'helpcenter.taobao.com/index', 'helpcenter.tmall.com/index', 'helpcenter.tmall.com/servicehall/home',
     ]);
+    const browseRoutes = new Set([
+        'www.taobao.com/', 'www.taobao.com/index.htm', 'www.tmall.com/', 'www.tmall.com/index.htm',
+        's.taobao.com/', 's.taobao.com/search', 's.taobao.com/list', 'shopsearch.taobao.com/search',
+        'list.tmall.com/search_product.htm', 'list.tmall.com/search_product', 'list.tmall.com/list.htm',
+        'world.taobao.com/', 'world.taobao.com/search/search.htm', 'chaoshi.tmall.com/',
+        'chaoshi.tmall.com/index.htm', 'ju.taobao.com/', 'qiang.taobao.com/', 'tbzb.taobao.com/',
+        '3c.taobao.com/', 'home.taobao.com/', 'fushi.taobao.com/', 'food.taobao.com/', 'outdoor.taobao.com/',
+        'huodong.taobao.com/wow/z/tbhome/tbpc-venue/rank', 'huodong.taobao.com/wow/z/tbhome/tbpc-venue/ranklist',
+        'huodong.taobao.com/wow/z/tbhome/pc-growth/tao-coin', 'pages-fast.m.taobao.com/wow/z/blackvip/v/pc-super',
+        'shop.m.taobao.com/shop/shop_index.htm', 'shop.m.taobao.com/shop/shopIndex.htm',
+        'h5.m.taobao.com/awp/core/detail.htm', 'm.taobao.com/', 'main.m.taobao.com/',
+        's.m.taobao.com/h5', 's.m.taobao.com/search.htm', 'detail.m.tmall.com/item.htm',
+    ]);
+    // 店铺可用自定义二级域名，限定其展示路径，不按整个域名删除参数。
+    const nonShopHost = /^(?:cart|wuliu|rate|i|taoquan|account|security|buyertrade|trade)\./;
+    const shopPath = /^\/(?:index\.htm|search\.htm|category-\d+(?:-\d+)*\.htm|shop\/view_shop\.htm|page\/[\w-]+\.htm)$/;
+    const catalogRoute = /^(?:world\.taobao\.com\/|www\.taobao\.com\/list\/)(?:item|category|product|dianpu)\/[^/]+\.htm$/;
+
+    function navigationTracking(url, route) {
+        if (route === 'cart.taobao.com/' || route === 'cart.taobao.com/cart.htm'
+            || route === 'cart.tmall.com/cart/myCart.htm') return cartTracking;
+        if (orderRoutes.has(route)) return spmOnly;
+        // 部分单页应用在同一个入口末尾附加斜杠，只规范匹配键，不重写原路径。
+        const key = url.pathname !== '/' && route.endsWith('/') ? route.slice(0, -1) : route;
+        if (accountRoutes.has(key)) return spmOnly;
+        if (browseRoutes.has(key) || catalogRoute.test(route)) return browseTracking;
+        if (!nonShopHost.test(url.host) && /^[a-z0-9-]+\.(?:taobao|tmall)\.com$/.test(url.host)) {
+            if (shopPath.test(url.pathname) || (url.pathname === '/' && /^shop\d+\./.test(url.host))) {
+                return browseTracking;
+            }
+        }
+        return null;
+    }
     const videoRoute = /^www\.bilibili\.com\/video\/(?:BV[0-9A-Za-z]{10}|av\d+)\/?$/;
     const videoTracking = /^(?:trackid|spm_id_from|vd_source)(?:=|$)/;
 
@@ -57,14 +109,19 @@
         } catch {
             return null;
         }
-        if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.port) return null;
+        if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.port || protectedPage(url)) return null;
         const route = url.host + url.pathname;
         const rule = productRules.get(route);
         const isVideo = videoRoute.test(route);
-        const tracking = isVideo ? videoTracking : navigationRules.get(route);
+        const tracking = isVideo ? videoTracking : navigationTracking(url, route);
         if (!rule && !tracking) return null;
 
         const params = url.searchParams;
+        if (route === orderDetail) {
+            // 订单号可能超过安全整数范围，仅验证格式，原值连同其他业务参数原样保留。
+            const ids = params.getAll('biz_order_id');
+            if (ids.length !== 1 || !/^\d+$/.test(ids[0])) return null;
+        }
         // 签名、回跳、优惠和特殊交易可能依赖完整查询串，整条跳过。
         for (const key of params.keys()) {
             if (/sign|token|auth|credential|redirect|callback|expires|^(sig|code|policy|return_?url)$/i.test(key)
@@ -128,7 +185,7 @@
         const original = previous?.original ?? raw;
         if (!original?.trim() || original.trimStart().startsWith('#')) return;
         let target = original;
-        if (settings.links && !anchor.hasAttribute('download')) {
+        if (settings.links && !protectedPage(location) && !anchor.hasAttribute('download')) {
             const clean = cleanLink(original, settings.sku, document.baseURI)?.href;
             if (clean && (previous || clean !== anchor.href)) target = clean;
         }
