@@ -2,7 +2,7 @@
 // @name         网址净化助手
 // @name:en      URL Cleaner
 // @namespace    https://github.com/zhiqiangme/UserScripts
-// @version      1.2.0
+// @version      1.2.1
 // @description  精简 B 站视频、淘宝和天猫商品链接及淘宝常用页面网址，保留视频分 P 和播放时间，支持复制商品链接和独立开关。
 // @description:en Clean Bilibili video links, Taobao and Tmall product links and common Taobao URLs. Keep video parts and timestamps. Copy product links with or without the selected SKU.
 // @author       zhiqiangme
@@ -36,9 +36,11 @@
         ['item.taobao.com/item.htm', { product: 'id', variant: 'skuId' }],
         ['detail.tmall.com/item.htm', { product: 'id', variant: 'skuId' }],
     ]);
+    const cartTracking = /^(?:(?:spm|ad_id|am_id|cm_id|pm_id)(?:=|$)|from=mini$)/;
     const navigationRules = new Map([
         ['www.taobao.com/', /^spm(?:=|$)/],
-        ['cart.taobao.com/cart.htm', /^(?:(?:spm|ad_id|am_id|cm_id|pm_id)(?:=|$)|from=mini$)/],
+        ['cart.taobao.com/', cartTracking],
+        ['cart.taobao.com/cart.htm', cartTracking],
         ['buyertrade.taobao.com/trade/itemlist/list_bought_items.htm', /^spm(?:=|$)/],
         ['i.taobao.com/my_itaobao/itao-tool/collect', /^spm(?:=|$)/],
     ]);

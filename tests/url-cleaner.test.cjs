@@ -54,7 +54,8 @@ async function open(t, url, html = '', fallback = false, settings = {}) {
 }
 
 const home = 'https://www.taobao.com/';
-const cart = 'https://cart.taobao.com/cart.htm';
+const cartRoot = 'https://cart.taobao.com/';
+const cart = cartRoot + 'cart.htm';
 const purchases = 'https://buyertrade.taobao.com/trade/itemlist/list_bought_items.htm';
 const favorites = 'https://i.taobao.com/my_itaobao/itao-tool/collect';
 const cartQuery = '?spm=demo&from=mini&ad_id=&am_id=&cm_id=&pm_id=sample';
@@ -62,6 +63,7 @@ const bilibili = 'https://www.bilibili.com';
 const video = bilibili + '/video/BV1U8mQz8EBr';
 
 for (const [name, base, query] of [
+    ['购物车根路径', cartRoot, '?spm=pc_detail.30350276.addcart.message'],
     ['购物车', cart, cartQuery],
     ['已买到的商品', purchases, '?spm=demo/path.bought.1'],
     ['收藏夹', favorites, '?spm=demo.boughtlist'],
@@ -126,6 +128,7 @@ test('动态导航只清理指定路径和来源，保留交易、签名和其�
     const page = await open(t, home);
     const keep = [
         cart + '?spm=x&signature=demo',
+        cartRoot + '?spm=x&signature=demo',
         cart + '?spm=x&redirect_url=demo',
         'https://cart.taobao.com/checkout.htm?spm=x&from=mini',
         'https://buyertrade.taobao.com/trade/detail.htm?spm=x',
@@ -138,10 +141,11 @@ test('动态导航只清理指定路径和来源，保留交易、签名和其�
             a.href = url;
             document.body.append(a);
         }
-    }, [...keep, cart + '?spm=x&from=other&ad_id=demo&spm_id=keep#cart',
+    }, [...keep, cartRoot + cartQuery + '&filter=active#cart', cart + '?spm=x&from=other&ad_id=demo&spm_id=keep#cart',
         favorites + '?spm=x&from=mini&pm_id=keep', '//www.taobao.com/?spm=x#top', original]);
     assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.href)), [
-        ...keep, cart + '?from=other&spm_id=keep#cart', favorites + '?from=mini&pm_id=keep', home + '#top', selected,
+        ...keep, cartRoot + '?filter=active#cart', cart + '?from=other&spm_id=keep#cart',
+        favorites + '?from=mini&pm_id=keep', home + '#top', selected,
     ]);
 });
 

@@ -31,9 +31,9 @@
 
 ### 淘宝导航链接
 
-以下四个地址会移除 `spm`，保留分页、筛选、页面锚点和其他未列出的参数。购物车还会移除 `from=mini`、`ad_id`、`am_id`、`cm_id` 和 `pm_id`。
+以下页面会移除 `spm`，保留分页、筛选、页面锚点和其他未列出的参数。购物车的两个入口都会保留各自的路径，并移除 `from=mini`、`ad_id`、`am_id`、`cm_id` 和 `pm_id`。
 
-- [购物车](https://cart.taobao.com/cart.htm)
+- [购物车](https://cart.taobao.com/)（也支持 [cart.htm 入口](https://cart.taobao.com/cart.htm)）
 - [已买到的商品](https://buyertrade.taobao.com/trade/itemlist/list_bought_items.htm)
 - [收藏夹](https://i.taobao.com/my_itaobao/itao-tool/collect)
 - [淘宝首页](https://www.taobao.com/)
