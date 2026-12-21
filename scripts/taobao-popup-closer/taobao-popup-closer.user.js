@@ -2,7 +2,7 @@
 // @name         淘宝天猫商品页验证码弹窗关闭助手
 // @namespace    https://github.com/zhiqiangme/UserScripts
 // @version      1.2.0
-// @description  淘宝首页、搜索页及淘宝和天猫商品页出现可关闭的验证码弹窗时自动刷新。同一标签页内，首页、每页搜索结果和每件商品分别限一次。
+// @description  淘宝和天猫的商品、搜索、购物车、已买到、收藏等页面出现可关闭的验证码弹窗时限次刷新，不模拟点击。
 // @author       zhiqiangme
 // @license      MIT
 // @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/taobao-popup-closer
@@ -15,6 +15,70 @@
 // @match        https://www.taobao.com/
 // @match        https://www.taobao.com/?*
 // @match        https://www.taobao.com/index.htm*
+// @match        https://cart.taobao.com/
+// @match        https://cart.taobao.com/?*
+// @match        https://cart.taobao.com/cart.htm*
+// @match        https://cart.tmall.com/cart/myCart.htm*
+// @match        https://buyertrade.taobao.com/trade/itemlist/list_bought_items.htm*
+// @match        https://trade.taobao.com/trade/itemlist/list_bought_items.htm*
+// @match        https://trade.taobao.com/trade/detail/trade_order_detail.htm*
+// @match        https://trade.tmall.com/detail/orderDetail.htm*
+// @match        https://wuliu.taobao.com/user/order_detail*
+// @match        https://i.taobao.com/
+// @match        https://i.taobao.com/?*
+// @match        https://i.taobao.com/my_itaobao*
+// @match        https://shoucang.taobao.com/item_collect.htm*
+// @match        https://shoucang.taobao.com/shop_collect_list.htm*
+// @match        https://footmark.taobao.com/
+// @match        https://footmark.taobao.com/?*
+// @match        https://footmark.taobao.com/footmark.htm*
+// @match        https://rate.taobao.com/myRate.htm*
+// @match        https://rate.taobao.com/user-rate.htm*
+// @match        https://taojinbi.taobao.com/
+// @match        https://taojinbi.taobao.com/?*
+// @match        https://www.tmall.com/
+// @match        https://www.tmall.com/?*
+// @match        https://www.tmall.com/index.htm*
+// @match        https://s.taobao.com/
+// @match        https://s.taobao.com/?*
+// @match        https://s.taobao.com/list*
+// @match        https://shopsearch.taobao.com/search*
+// @match        https://list.tmall.com/search_product*
+// @match        https://list.tmall.com/list.htm*
+// @match        https://chaoshi.tmall.com/
+// @match        https://chaoshi.tmall.com/?*
+// @match        https://chaoshi.tmall.com/index.htm*
+// @match        https://world.taobao.com/
+// @match        https://world.taobao.com/?*
+// @match        https://world.taobao.com/search/search.htm*
+// @match        https://world.taobao.com/item/*
+// @match        https://world.taobao.com/category/*
+// @match        https://world.taobao.com/product/*
+// @match        https://world.taobao.com/dianpu/*
+// @match        https://www.taobao.com/list/*
+// @match        https://huodong.taobao.com/wow/z/tbhome/tbpc-venue/rank*
+// @match        https://huodong.taobao.com/wow/z/tbhome/pc-growth/tao-coin*
+// @match        https://pages-fast.m.taobao.com/wow/z/blackvip/v/pc-super*
+// @match        https://consumerservice.taobao.com/
+// @match        https://consumerservice.taobao.com/?*
+// @match        https://helpcenter.taobao.com/index*
+// @match        https://helpcenter.taobao.com/servicehall/home*
+// @match        https://helpcenter.tmall.com/index*
+// @match        https://helpcenter.tmall.com/servicehall/home*
+// @match        https://m.taobao.com/
+// @match        https://m.taobao.com/?*
+// @match        https://main.m.taobao.com/
+// @match        https://main.m.taobao.com/?*
+// @match        https://shop.m.taobao.com/shop/shop_index.htm*
+// @match        https://shop.m.taobao.com/shop/shopIndex.htm*
+// @match        https://h5.m.taobao.com/awp/core/detail.htm*
+// @match        https://detail.m.tmall.com/item.htm*
+// @match        https://s.m.taobao.com/h5*
+// @match        https://s.m.taobao.com/search.htm*
+// @include      /^https:\/\/(ju|qiang|tbzb|3c|home|fushi|food|outdoor)\.taobao\.com\/([?#].*)?$/
+// @include      /^https:\/\/shop\d+\.(taobao|tmall)\.com\/([?#].*)?$/
+// @include      /^https:\/\/[a-z0-9-]+\.(taobao|tmall)\.com\/(index|search|category-[\d-]+|shop\/view_shop|page\/[\w-]+)\.htm([?#].*)?$/
+// @exclude      /^https:\/\/(login|reg|passport|auth|oauth|pay|cashier|buy|order|checkout|refund|tousu|dispute|account|security)\.(taobao|tmall)\.com\//
 // @run-at       document-end
 // @noframes
 // @grant        none
@@ -23,15 +87,59 @@
 (() => {
     'use strict';
 
-    const routes = {
-        'https://item.taobao.com/item.htm': 'product',
-        'https://detail.tmall.com/item.htm': 'product',
-        'https://s.taobao.com/search': 'search',
-        'https://www.taobao.com/': 'home',
-        'https://www.taobao.com/index.htm': 'home',
-    };
-    const pageType = routes[location.origin + location.pathname];
-    if (window !== window.top || !pageType) return;
+    // 同一站点的别名共用标记。交易域名只列查看页，绝不按域名整体放行。
+    const routes = new Map();
+    function register(type, ...paths) {
+        for (const path of paths) routes.set(path, type);
+    }
+    register('product', 'item.taobao.com/item.htm', 'detail.tmall.com/item.htm',
+        'h5.m.taobao.com/awp/core/detail.htm', 'detail.m.tmall.com/item.htm');
+    register('home', 'www.taobao.com/', 'www.taobao.com/index.htm', 'www.tmall.com/', 'www.tmall.com/index.htm',
+        'world.taobao.com/', 'm.taobao.com/', 'main.m.taobao.com/', 'chaoshi.tmall.com/', 'chaoshi.tmall.com/index.htm');
+    register('search', 's.taobao.com/search', 'shopsearch.taobao.com/search', 'list.tmall.com/search_product.htm',
+        'list.tmall.com/search_product', 'world.taobao.com/search/search.htm', 's.m.taobao.com/h5', 's.m.taobao.com/search.htm');
+    register('catalog', 's.taobao.com/', 's.taobao.com/list', 'list.tmall.com/list.htm');
+    register('cart', 'cart.taobao.com/', 'cart.taobao.com/cart.htm', 'cart.tmall.com/cart/myCart.htm');
+    register('purchases', 'buyertrade.taobao.com/trade/itemlist/list_bought_items.htm',
+        'trade.taobao.com/trade/itemlist/list_bought_items.htm');
+    register('order', 'trade.taobao.com/trade/detail/trade_order_detail.htm', 'trade.tmall.com/detail/orderDetail.htm');
+    register('logistics', 'wuliu.taobao.com/user/order_detail_new', 'wuliu.taobao.com/user/order_detail_new.htm',
+        'wuliu.taobao.com/user/order_detail.htm');
+    register('account', 'i.taobao.com/', 'i.taobao.com/my_itaobao');
+    register('favorites', 'i.taobao.com/my_itaobao/itao-tool/collect', 'shoucang.taobao.com/item_collect.htm');
+    register('following', 'i.taobao.com/my_itaobao/subscription', 'shoucang.taobao.com/shop_collect_list.htm');
+    register('footprints', 'i.taobao.com/my_itaobao/itao-tool/footMark', 'footmark.taobao.com/', 'footmark.taobao.com/footmark.htm');
+    register('coupons', 'i.taobao.com/my_itaobao/coupon');
+    register('shops', 'i.taobao.com/my_itaobao/boughtshops');
+    register('priceList', 'i.taobao.com/my_itaobao/pricelist');
+    register('purchaseReport', 'i.taobao.com/my_itaobao/purchaseReport');
+    register('ratings', 'rate.taobao.com/myRate.htm', 'rate.taobao.com/user-rate.htm');
+    register('coins', 'taojinbi.taobao.com/', 'huodong.taobao.com/wow/z/tbhome/pc-growth/tao-coin');
+    register('ranking', 'huodong.taobao.com/wow/z/tbhome/tbpc-venue/rank', 'huodong.taobao.com/wow/z/tbhome/tbpc-venue/ranklist');
+    register('membership', 'pages-fast.m.taobao.com/wow/z/blackvip/v/pc-super');
+    register('help', 'consumerservice.taobao.com/', 'helpcenter.taobao.com/index', 'helpcenter.taobao.com/servicehall/home',
+        'helpcenter.tmall.com/index', 'helpcenter.tmall.com/servicehall/home');
+    register('shop', 'shop.m.taobao.com/shop/shop_index.htm', 'shop.m.taobao.com/shop/shopIndex.htm');
+    register('channel', 'ju.taobao.com/', 'qiang.taobao.com/', 'tbzb.taobao.com/', '3c.taobao.com/',
+        'home.taobao.com/', 'fushi.taobao.com/', 'food.taobao.com/', 'outdoor.taobao.com/');
+
+    // 已有明确路径的站点不再参与自定义店铺匹配，防止相同文件名误命中。
+    const siteHosts = new Set(Array.from(routes.keys(), route => route.split('/')[0]));
+    const protectedHost = /^(login|reg|passport|auth|oauth|pay|cashier|buy|order|checkout|refund|tousu|dispute|account|security|taoquan|trade|buyertrade|cart|i|rate|wuliu)\./;
+    function currentPage() {
+        const { protocol, host, pathname } = location;
+        if (protocol !== 'https:') return;
+        const path = host === 'i.taobao.com' && pathname !== '/' ? pathname.replace(/\/$/, '') : pathname;
+        const route = host + path;
+        if (routes.has(route)) return routes.get(route);
+        if (/^(?:world\.taobao\.com\/|www\.taobao\.com\/list\/)(?:item|category|product|dianpu)\/[^/]+\.htm$/.test(route)) return 'catalog';
+
+        // 自定义店铺域名只接受展示路径，登录、交易和个人中心不能套用店铺规则。
+        if (siteHosts.has(host) || protectedHost.test(host) || !/^[a-z0-9-]+\.(taobao|tmall)\.com$/.test(host)) return;
+        if ((path === '/' && /^shop\d+\./.test(host))
+            || /^\/(index|search|category-\d+(-\d+)*|shop\/view_shop|page\/[\w-]+)\.htm$/.test(path)) return 'shop';
+    }
+    if (window !== window.top || !currentPage()) return;
 
     // 仅识别带关闭图标的弹窗，独立验证页和其他对话框交给用户处理。
     const widgets = document.getElementsByClassName('J_MIDDLEWARE_FRAME_WIDGET');
@@ -41,9 +149,9 @@
     let handledTarget;
 
     function reloadTarget() {
-        if (routes[location.origin + location.pathname] !== pageType) return;
-        // 首页的两个入口共用一次刷新机会，来源参数变化不重置次数。
-        if (pageType === 'home') return 'home';
+        // 个人中心会原地切换栏目。每次重新判定路径，切到未列出的页面立即停止处理。
+        const pageType = currentPage();
+        if (pageType !== 'product' && pageType !== 'search') return pageType;
 
         const params = new URLSearchParams(location.search);
         if (pageType === 'product') {
@@ -65,7 +173,7 @@
     async function reloadOnce(target) {
         try {
             let key = 'taobao-popup-closer:reloaded:';
-            if (pageType === 'search') {
+            if (currentPage() === 'search') {
                 // 不把搜索词明文写入会话存储。计算摘要期间，站内翻页或关闭弹窗都应取消本次刷新。
                 const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(target));
                 if (target !== reloadTarget() || !hasVisiblePopup()) return;

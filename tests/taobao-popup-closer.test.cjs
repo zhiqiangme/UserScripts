@@ -2,6 +2,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { Script } = require('node:vm');
 const { chromium } = require('playwright-core');
 
 const script = readFileSync(join(__dirname, '../scripts/taobao-popup-closer/taobao-popup-closer.user.js'), 'utf8');
@@ -11,6 +12,9 @@ const frame = 'https://h5api.m.tmall.com//h5/demo/1.0/_____tmd_____/punish?sampl
 const popup = `<div class="J_MIDDLEWARE_FRAME_WIDGET"><img src="${icon}"><iframe src="${frame}"></iframe></div>`;
 const search = 'https://s.taobao.com/search?page=1&q=%E6%B5%8B%E8%AF%95%20RS485&tab=all';
 const searchPopup = popup.replace(frame, 'https://h5api.m.taobao.com//h5/mtop.trade.querybagcount/1.0/_____tmd_____/punish');
+const collectionPopup = popup.replace(frame, 'https://h5api.m.taobao.com//h5/mtop.taobao.mercury.platform.collections.get/5.1/_____tmd_____/punish');
+const cart = 'https://cart.taobao.com/cart.htm';
+const purchases = 'https://buyertrade.taobao.com/trade/itemlist/list_bought_items.htm';
 let browser;
 before(async () => { browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' }); });
 after(async () => { await browser?.close(); });
@@ -221,8 +225,88 @@ test('淘宝首页原地跳转到其他路径后不再处理弹窗', async t => 
     assert.equal(await page.evaluate(() => sessionStorage.length), 0);
 });
 
-test('仅支持指定的 HTTPS 首页、商品详情和淘宝搜索路径', async t => {
+test('购物车两个入口与不同来源共用一次机会，保留当前网址', async t => {
+    const page = await open(t, searchPopup, cart, 3);
+    await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
+    await afterPaint(page);
+    assert.equal(page.url(), cart);
+    await page.goto('https://cart.taobao.com/?from=mini');
+    await afterPaint(page);
+    assert.equal(await page.evaluate(() => window.loadNumber), 3);
+});
+
+test('已买到同时出现购物车和收藏弹窗只刷新一次，切换订单筛选不增加次数', async t => {
+    const page = await open(t, searchPopup + collectionPopup, purchases, 3);
+    await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
+    await afterPaint(page);
+    assert.equal(await page.locator('iframe').count(), 2);
+    assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation')[0].type), 'reload');
+    await page.goto(purchases + '?pageNum=2&orderId=12345678');
+    await afterPaint(page);
+    assert.deepEqual(await page.evaluate(() => Object.entries(sessionStorage)), [['taobao-popup-closer:reloaded:purchases', '1']]);
+});
+
+test('我的淘宝原地切换收藏和足迹分别计次，进入开票操作页不再刷新', async t => {
+    const base = 'https://i.taobao.com/my_itaobao';
+    const page = await open(t, collectionPopup, base + '/itao-tool/collect', 3);
+    await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
+    await afterPaint(page);
+    for (const path of ['/itao-tool/footMark', '/pricelist/batchInvoice']) {
+        await page.evaluate(({ url, html }) => {
+            history.pushState(null, '', url);
+            document.body.innerHTML = html;
+        }, { url: base + path, html: collectionPopup });
+        if (path === '/itao-tool/footMark') {
+            await page.waitForFunction(() => window.loadNumber === 3, null, { timeout: 3000 });
+        }
+        await afterPaint(page);
+        assert.equal(page.url(), base + path);
+    }
+    assert.equal(await page.evaluate(() => sessionStorage.length), 2);
+});
+
+test('常用查看页同时满足脚本头声明和运行时路径检查', () => {
+    // Playwright 直接注入会跳过油猴的匹配。另行核对本脚本使用的 HTTPS 通配符及正则声明。
+    const patterns = Array.from(script.matchAll(/^\/\/ @(match|include|exclude)\s+(\S+)/gm), ([, type, rule]) => ({
+        type,
+        regex: type === 'match'
+            ? new RegExp('^' + rule.split('*').map(s => RegExp.escape(s)).join('.*') + '$')
+            : new RegExp(rule.slice(1, -1)),
+    }));
+    const program = new Script(script);
+    for (const route of [
+        'cart.taobao.com/cart.htm', 'cart.taobao.com/', 'cart.tmall.com/cart/myCart.htm',
+        'buyertrade.taobao.com/trade/itemlist/list_bought_items.htm', 'trade.taobao.com/trade/itemlist/list_bought_items.htm',
+        'trade.taobao.com/trade/detail/trade_order_detail.htm', 'trade.tmall.com/detail/orderDetail.htm',
+        'wuliu.taobao.com/user/order_detail_new.htm', 'i.taobao.com/', 'i.taobao.com/my_itaobao',
+        'i.taobao.com/my_itaobao/itao-tool/collect', 'i.taobao.com/my_itaobao/itao-tool/footMark',
+        'i.taobao.com/my_itaobao/coupon', 'i.taobao.com/my_itaobao/subscription/', 'i.taobao.com/my_itaobao/boughtshops',
+        'shoucang.taobao.com/item_collect.htm', 'footmark.taobao.com/', 'rate.taobao.com/myRate.htm',
+        'taojinbi.taobao.com/', 'www.tmall.com/', 'chaoshi.tmall.com/', 's.taobao.com/list',
+        'shopsearch.taobao.com/search', 'list.tmall.com/search_product.htm', 'world.taobao.com/item/demo.htm',
+        'shop123.taobao.com/', 'example.taobao.com/search.htm', 'example.tmall.com/category-123.htm',
+        'ju.taobao.com/', 'tbzb.taobao.com/', 'helpcenter.taobao.com/servicehall/home',
+        'h5.m.taobao.com/awp/core/detail.htm', 'detail.m.tmall.com/item.htm', 's.m.taobao.com/h5',
+    ]) {
+        const location = new URL('https://' + route + '?spm=demo');
+        const rules = patterns.filter(({ regex }) => regex.test(location.href));
+        assert.ok(rules.length && !rules.some(r => r.type === 'exclude'), route);
+        let observed = false;
+        const window = {};
+        window.top = window;
+        program.runInNewContext({
+            window, location, document: { getElementsByClassName: () => [] },
+            MutationObserver: class { observe() { observed = true; } },
+        });
+        assert.ok(observed, route);
+    }
+});
+
+test('非 HTTPS、相似路径、登录、交易操作和编辑页不刷新', async t => {
     for (const url of ['https://detail.tmall.com/item.htm/other?id=123', 'https://login.taobao.com/item.htm?id=123',
+        'https://cart.taobao.com/checkout.htm', purchases + '/other', 'https://trade.taobao.com/trade/memo/update_buy_memo.htm',
+        'https://trade.taobao.com/trade/pay.htm', 'https://refund.taobao.com/search.htm', 'https://login.taobao.com/index.htm',
+        'https://buy.tmall.com/index.htm', 'https://cart.taobao.com.example.org/cart.htm', 'https://i.taobao.com/my_itaobao/payLater',
         'https://www.taobao.com/index.htm/other', 'https://www.taobao.com/search?q=a', 'http://www.taobao.com/',
         'https://s.taobao.com/item.htm?id=123', 'https://item.taobao.com/search?q=a',
         'https://s.taobao.com/searchother?q=a', 'http://s.taobao.com/search?q=a']) {
