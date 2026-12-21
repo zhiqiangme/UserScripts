@@ -184,8 +184,46 @@ test('搜索页显示访问异常提示时不刷新', async t => {
     await afterPaint(await open(t, '<p>访问异常提示</p>' + searchPopup, search));
 });
 
-test('仅支持指定的 HTTPS 商品详情和淘宝搜索路径', async t => {
+test('淘宝首页无需商品或搜索参数，两个入口及不同来源共用一次刷新机会', async t => {
+    const home = 'https://www.taobao.com/';
+    const matches = Array.from(script.matchAll(/^\/\/ @match\s+(\S+)/gm), match => match[1]);
+    for (const path of ['', '?*', 'index.htm*']) {
+        assert.ok(matches.includes(home + path));
+    }
+    const page = await open(t, searchPopup.repeat(2), home, 4);
+    await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
+    await afterPaint(page);
+    assert.equal(page.url(), home);
+    assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation')[0].type), 'reload');
+    await page.goto(home + '?spm=demo');
+    await afterPaint(page);
+    await page.goto(home + 'index.htm?spm=other');
+    await afterPaint(page);
+    assert.equal(await page.evaluate(() => window.loadNumber), 4);
+});
+
+test('从带参数的淘宝首页入口进入，延迟弹窗刷新后保留网址', async t => {
+    const url = 'https://www.taobao.com/index.htm?spm=demo';
+    const page = await open(t, '', url, 2);
+    await page.evaluate(html => { document.body.innerHTML = html; }, searchPopup);
+    await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
+    await afterPaint(page);
+    assert.equal(page.url(), url);
+});
+
+test('淘宝首页原地跳转到其他路径后不再处理弹窗', async t => {
+    const page = await open(t, '', 'https://www.taobao.com/');
+    await page.evaluate(html => {
+        history.pushState(null, '', '/other');
+        document.body.innerHTML = html;
+    }, searchPopup);
+    await afterPaint(page);
+    assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+});
+
+test('仅支持指定的 HTTPS 首页、商品详情和淘宝搜索路径', async t => {
     for (const url of ['https://detail.tmall.com/item.htm/other?id=123', 'https://login.taobao.com/item.htm?id=123',
+        'https://www.taobao.com/index.htm/other', 'https://www.taobao.com/search?q=a', 'http://www.taobao.com/',
         'https://s.taobao.com/item.htm?id=123', 'https://item.taobao.com/search?q=a',
         'https://s.taobao.com/searchother?q=a', 'http://s.taobao.com/search?q=a']) {
         const page = await open(t, popup, url);

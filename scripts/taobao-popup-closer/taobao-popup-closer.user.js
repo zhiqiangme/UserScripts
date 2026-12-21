@@ -2,7 +2,7 @@
 // @name         淘宝天猫商品页验证码弹窗关闭助手
 // @namespace    https://github.com/zhiqiangme/UserScripts
 // @version      1.2.0
-// @description  淘宝搜索页和淘宝、天猫商品页出现可关闭的验证码弹窗时自动刷新。同一标签页内按搜索词和页码或商品 ID 限一次。
+// @description  淘宝首页、搜索页及淘宝和天猫商品页出现可关闭的验证码弹窗时自动刷新。同一标签页内，首页、每页搜索结果和每件商品分别限一次。
 // @author       zhiqiangme
 // @license      MIT
 // @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/taobao-popup-closer
@@ -12,6 +12,9 @@
 // @match        https://item.taobao.com/item.htm*
 // @match        https://detail.tmall.com/item.htm*
 // @match        https://s.taobao.com/search*
+// @match        https://www.taobao.com/
+// @match        https://www.taobao.com/?*
+// @match        https://www.taobao.com/index.htm*
 // @run-at       document-end
 // @noframes
 // @grant        none
@@ -20,14 +23,15 @@
 (() => {
     'use strict';
 
-    const paths = {
-        'https://item.taobao.com': '/item.htm',
-        'https://detail.tmall.com': '/item.htm',
-        'https://s.taobao.com': '/search',
+    const routes = {
+        'https://item.taobao.com/item.htm': 'product',
+        'https://detail.tmall.com/item.htm': 'product',
+        'https://s.taobao.com/search': 'search',
+        'https://www.taobao.com/': 'home',
+        'https://www.taobao.com/index.htm': 'home',
     };
-    const path = paths[location.origin];
-    if (window !== window.top || location.pathname !== path) return;
-    const isSearch = path === '/search';
+    const pageType = routes[location.origin + location.pathname];
+    if (window !== window.top || !pageType) return;
 
     // 仅识别带关闭图标的弹窗，独立验证页和其他对话框交给用户处理。
     const widgets = document.getElementsByClassName('J_MIDDLEWARE_FRAME_WIDGET');
@@ -37,9 +41,12 @@
     let handledTarget;
 
     function reloadTarget() {
-        if (location.pathname !== path) return;
+        if (routes[location.origin + location.pathname] !== pageType) return;
+        // 首页的两个入口共用一次刷新机会，来源参数变化不重置次数。
+        if (pageType === 'home') return 'home';
+
         const params = new URLSearchParams(location.search);
-        if (!isSearch) {
+        if (pageType === 'product') {
             const ids = params.getAll('id');
             if (ids.length === 1 && /^\d+$/.test(ids[0])) return ids[0];
             return;
@@ -58,7 +65,7 @@
     async function reloadOnce(target) {
         try {
             let key = 'taobao-popup-closer:reloaded:';
-            if (isSearch) {
+            if (pageType === 'search') {
                 // 不把搜索词明文写入会话存储。计算摘要期间，站内翻页或关闭弹窗都应取消本次刷新。
                 const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(target));
                 if (target !== reloadTarget() || !hasVisiblePopup()) return;
