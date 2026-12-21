@@ -9,6 +9,8 @@ const product = 'https://detail.tmall.com/item.htm?id=123&skuId=456';
 const icon = 'https://gw.alicdn.com/tfs/TB1QZN.CYj1gK0jSZFuXXcrHpXa-200-200.png';
 const frame = 'https://h5api.m.tmall.com//h5/demo/1.0/_____tmd_____/punish?sample=1';
 const popup = `<div class="J_MIDDLEWARE_FRAME_WIDGET"><img src="${icon}"><iframe src="${frame}"></iframe></div>`;
+const search = 'https://s.taobao.com/search?page=1&q=%E6%B5%8B%E8%AF%95%20RS485&tab=all';
+const searchPopup = popup.replace(frame, 'https://h5api.m.taobao.com//h5/mtop.trade.querybagcount/1.0/_____tmd_____/punish');
 let browser;
 before(async () => { browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' }); });
 after(async () => { await browser?.close(); });
@@ -23,7 +25,7 @@ async function open(t, html, url = product, expectedLoads = 1) {
         assert.deepEqual(errors, []);
         assert.equal(loads, expectedLoads);
     });
-    // 保留商品页和跨域框架的关系，所有资源只用本地模拟响应。
+    // 保留顶层页面和跨域框架的关系，所有资源只用本地模拟响应。
     await page.route('**/*', route => {
         if (!route.request().isNavigationRequest() || route.request().frame() !== page.mainFrame()) {
             return route.fulfill({ contentType: 'text/html', body: '' });
@@ -120,8 +122,72 @@ test('普通弹窗、伪装地址、不同图标和没有关闭按钮的验证�
     }
 });
 
-test('商品详情以外的页面不操作', async t => {
-    for (const url of ['https://detail.tmall.com/item.htm/other?id=123', 'https://login.taobao.com/item.htm?id=123']) {
+test('淘宝搜索页识别购物车数量接口的弹窗，保留完整网址且不存明文搜索词', async t => {
+    assert.match(script, /^\/\/ @match\s+https:\/\/s\.taobao\.com\/search\*$/m);
+    const page = await open(t, searchPopup.repeat(2), search, 2);
+    await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
+    await afterPaint(page);
+    assert.equal(page.url(), search);
+    assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation')[0].type), 'reload');
+    const markers = await page.evaluate(() => Object.entries(sessionStorage));
+    assert.equal(markers.length, 1);
+    assert.doesNotMatch(JSON.stringify(markers), /测试|RS485|%E6%B5%8B/);
+});
+
+test('同一搜索词的默认页和第一页共用次数，原地翻页和换词各可刷新一次', async t => {
+    const page = await open(t, searchPopup, search, 5);
+    await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
+    await page.goto('https://s.taobao.com/search?q=测试+RS485&sort=sale-desc&spm=demo');
+    await afterPaint(page);
+    assert.equal(await page.evaluate(() => window.loadNumber), 3);
+
+    const secondPage = search.replace('page=1', 'page=2');
+    for (const [url, load] of [[secondPage, 4], [secondPage.replace('RS485', 'USB'), 5]]) {
+        await page.evaluate(({ url, html }) => {
+            history.pushState(null, '', url);
+            document.body.innerHTML = html;
+        }, { url, html: searchPopup });
+        await page.waitForFunction(n => window.loadNumber === n, load, { timeout: 3000 });
+        await afterPaint(page);
+        assert.equal(page.url(), url);
+    }
+});
+
+test('搜索页计算刷新标记期间关闭弹窗，不刷新也不消耗次数', async t => {
+    const page = await open(t, '', search);
+    await page.evaluate(html => {
+        crypto.subtle.digest = async () => {
+            document.querySelector('.J_MIDDLEWARE_FRAME_WIDGET').remove();
+            return new ArrayBuffer(32);
+        };
+        document.body.innerHTML = html;
+    }, searchPopup);
+    await afterPaint(page);
+    assert.equal(await page.locator('iframe').count(), 0);
+    assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+});
+
+test('搜索词或页码不明确、切换到非搜索路径时不刷新', async t => {
+    const page = await open(t, '', search);
+    for (const path of ['/search?page=1', '/search?q=+', '/search?q=a&q=b', '/search?q=a&page=0',
+        '/search?q=a&page=1.5', '/search?q=a&page=1&page=2', '/search/other?q=a']) {
+        await page.evaluate(({ path, html }) => {
+            history.replaceState(null, '', path);
+            document.body.innerHTML = html;
+        }, { path, html: searchPopup });
+        await afterPaint(page);
+    }
+    assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+});
+
+test('搜索页显示访问异常提示时不刷新', async t => {
+    await afterPaint(await open(t, '<p>访问异常提示</p>' + searchPopup, search));
+});
+
+test('仅支持指定的 HTTPS 商品详情和淘宝搜索路径', async t => {
+    for (const url of ['https://detail.tmall.com/item.htm/other?id=123', 'https://login.taobao.com/item.htm?id=123',
+        'https://s.taobao.com/item.htm?id=123', 'https://item.taobao.com/search?q=a',
+        'https://s.taobao.com/searchother?q=a', 'http://s.taobao.com/search?q=a']) {
         const page = await open(t, popup, url);
         await afterPaint(page);
     }
