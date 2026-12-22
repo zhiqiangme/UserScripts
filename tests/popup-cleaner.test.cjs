@@ -5,7 +5,7 @@ const { join } = require('node:path');
 const { Script } = require('node:vm');
 const { chromium } = require('playwright-core');
 
-const script = readFileSync(join(__dirname, '../scripts/taobao-popup-closer/taobao-popup-closer.user.js'), 'utf8');
+const script = readFileSync(join(__dirname, '../scripts/popup-cleaner/popup-cleaner.user.js'), 'utf8');
 const product = 'https://detail.tmall.com/item.htm?id=123&skuId=456';
 const icon = 'https://gw.alicdn.com/tfs/TB1QZN.CYj1gK0jSZFuXXcrHpXa-200-200.png';
 const frame = 'https://h5api.m.tmall.com//h5/demo/1.0/_____tmd_____/punish?sample=1';
@@ -230,7 +230,7 @@ test('淘宝首页图片标题的超值好物弹窗触发刷新，与红包和�
     const page = await open(t, deals, home, 4);
     await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
     await afterPaint(page);
-    assert.deepEqual(await page.evaluate(() => Object.entries(sessionStorage)), [['taobao-popup-closer:reloaded:home', '1']]);
+    assert.deepEqual(await page.evaluate(() => Object.entries(sessionStorage)), [['popup-cleaner:reloaded:home', '1']]);
     for (const html of [reminder, searchPopup]) {
         await page.goto(home + 'index.htm');
         await page.evaluate(value => { document.body.innerHTML = value; }, html);
@@ -311,7 +311,7 @@ test('已买到同时出现购物车和收藏弹窗只刷新一次，切换订�
     assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation')[0].type), 'reload');
     await page.goto(purchases + '?pageNum=2&orderId=12345678');
     await afterPaint(page);
-    assert.deepEqual(await page.evaluate(() => Object.entries(sessionStorage)), [['taobao-popup-closer:reloaded:purchases', '1']]);
+    assert.deepEqual(await page.evaluate(() => Object.entries(sessionStorage)), [['popup-cleaner:reloaded:purchases', '1']]);
 });
 
 test('我的淘宝原地切换收藏和足迹分别计次，进入开票操作页不再刷新', async t => {
@@ -381,4 +381,15 @@ test('非 HTTPS、相似路径、登录、交易操作和编辑页不刷新', as
         const page = await open(t, popup, url);
         await afterPaint(page);
     }
+});
+
+test('安装文件头部的名称、图标、权限和更新地址指向当前脚本', () => {
+    assert.match(script, /^\/\/ @name\s+弹窗清理助手$/m);
+    assert.match(script, /^\/\/ @name:en\s+Popup Cleaner$/m);
+    assert.match(script, /^\/\/ @grant\s+none$/m);
+    assert.match(script, /^\/\/ @icon\s+data:image\/svg\+xml,/m);
+    assert.match(script, /^\/\/ @homepageURL\s+https:\/\/github\.com\/zhiqiangme\/UserScripts\/tree\/main\/scripts\/popup-cleaner$/m);
+    const urls = [...script.matchAll(/^\/\/ @(?:update|download)URL\s+(\S+)/gm)].map(m => m[1]);
+    const raw = 'https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/popup-cleaner/popup-cleaner.user.js';
+    assert.deepEqual(urls, [raw, raw]);
 });

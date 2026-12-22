@@ -1,14 +1,17 @@
 // ==UserScript==
-// @name         淘宝天猫商品页验证码弹窗关闭助手
+// @name         弹窗清理助手
+// @name:en      Popup Cleaner
 // @namespace    https://github.com/zhiqiangme/UserScripts
-// @version      1.4.0
+// @version      1.5.0
 // @description  淘宝、天猫常用页面出现可关闭的验证码弹窗，或淘宝首页出现超值好物精选、红包即将过期弹窗时限次刷新，不模拟点击。
+// @description:en Reload Taobao and Tmall pages once when dismissible captcha popups or Taobao homepage promo and red-packet reminders appear, without simulating clicks.
 // @author       zhiqiangme
 // @license      MIT
-// @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/taobao-popup-closer
+// @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/popup-cleaner
 // @supportURL   https://github.com/zhiqiangme/UserScripts/issues
-// @updateURL    https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/taobao-popup-closer/taobao-popup-closer.user.js
-// @downloadURL  https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/taobao-popup-closer/taobao-popup-closer.user.js
+// @updateURL    https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/popup-cleaner/popup-cleaner.user.js
+// @downloadURL  https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/popup-cleaner/popup-cleaner.user.js
+// @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2210%22%20fill%3D%22%231b4965%22%2F%3E%3Cpath%20d%3D%22M20%2011H12a4%204%200%200%200-4%204v13a4%204%200%200%200%204%204h15a4%204%200%200%200%204-4v-8M15.5%2017.5l8%208m0-8l-8%208%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%223.2%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20fill%3D%22%23b9f37b%22%20d%3D%22M30%204l1.6%204.4L36%2010l-4.4%201.6L30%2016l-1.6-4.4L24%2010l4.4-1.6z%22%2F%3E%3C%2Fsvg%3E
 // @match        https://item.taobao.com/item.htm*
 // @match        https://detail.tmall.com/item.htm*
 // @match        https://s.taobao.com/search*
@@ -173,7 +176,7 @@
 
     async function reloadOnce(target) {
         try {
-            let key = 'taobao-popup-closer:reloaded:';
+            let key = 'popup-cleaner:reloaded:';
             if (currentPage() === 'search') {
                 // 不把搜索词明文写入会话存储。计算摘要期间，站内翻页或关闭弹窗都应取消本次刷新。
                 const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(target));
