@@ -1,6 +1,6 @@
 **弹窗清理助手** 会在淘宝、天猫常用页面遇到带关闭图标的验证码弹窗时，按当前网址限次刷新，不模拟点击。在[淘宝电脑版首页](https://www.taobao.com/)，还会识别“9.9 元超值好物精选”（去抢购）和“红包即将过期”（查看可用商品）两种弹窗，与首页验证码弹窗共用同一标签页会话的一次刷新机会。
 
-[GitHub 安装](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/popup-cleaner/popup-cleaner.user.js) · [项目主页](https://github.com/zhiqiangme/UserScripts) · [反馈问题](https://github.com/zhiqiangme/UserScripts/issues)
+[Greasy Fork 安装页](https://greasyfork.org/zh-CN/scripts/612336) · [项目主页](https://github.com/zhiqiangme/UserScripts) · [反馈问题](https://github.com/zhiqiangme/UserScripts/issues)
 
 ## 如何使用
 

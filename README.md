@@ -5,14 +5,14 @@
 | 脚本 | 适用网站 | 功能 | 版本 | 安装 |
 | --- | --- | --- | --- | --- |
 | [网址净化助手](scripts/url-cleaner/README.md) | 淘宝、天猫、哔哩哔哩 | 精简商品、搜索、店铺、个人中心、购物车、订单、物流和 B 站视频链接 | 1.3.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/611356) · [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js) |
-| [弹窗清理助手](scripts/popup-cleaner/README.md) | 淘宝、天猫的首页、商品、搜索、购物车、已买到、收藏等页面 | 遇到可关闭的验证码弹窗，或淘宝首页的超值好物精选、红包过期提醒弹窗时限次刷新 | 1.5.0 | [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/popup-cleaner/popup-cleaner.user.js) |
+| [弹窗清理助手](scripts/popup-cleaner/README.md) | 淘宝、天猫的首页、商品、搜索、购物车、已买到、收藏等页面 | 遇到可关闭的验证码弹窗，或淘宝首页的超值好物精选、红包过期提醒弹窗时限次刷新 | 1.5.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/612336) · [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/popup-cleaner/popup-cleaner.user.js) |
 
 ![网址净化助手处理同一商品链接的两种结果](scripts/url-cleaner/assets/example.png)
 
 ## 安装
 
 1. 安装并启用 [Tampermonkey](https://www.tampermonkey.net/)。
-2. 使用上表中对应的 GitHub 链接安装。有 Greasy Fork 链接的脚本也可以在该页面点击“安装此脚本”。在脚本管理器中核对站点和权限后确认安装。
+2. 从上表选择对应的 Greasy Fork（进入页面后点击“安装此脚本”）或 GitHub 链接安装。在脚本管理器中核对站点和权限后确认安装。
 3. 刷新目标网页。支持设置的脚本可通过浏览器工具栏中的 Tampermonkey 菜单调整。
 
 同一脚本只需选择一个渠道安装。
