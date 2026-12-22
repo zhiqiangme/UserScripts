@@ -2,7 +2,7 @@
 // @name         淘宝天猫商品页验证码弹窗关闭助手
 // @namespace    https://github.com/zhiqiangme/UserScripts
 // @version      1.3.0
-// @description  淘宝和天猫的商品、搜索、购物车、已买到、收藏等页面出现可关闭的验证码弹窗时限次刷新，不模拟点击。
+// @description  淘宝、天猫常用页面出现可关闭的验证码弹窗，或淘宝首页出现超值好物精选、红包即将过期弹窗时限次刷新，不模拟点击。
 // @author       zhiqiangme
 // @license      MIT
 // @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/taobao-popup-closer
@@ -143,6 +143,7 @@
 
     // 仅识别带关闭图标的弹窗，独立验证页和其他对话框交给用户处理。
     const widgets = document.getElementsByClassName('J_MIDDLEWARE_FRAME_WIDGET');
+    const homePopups = location.host === 'www.taobao.com' ? document.getElementsByClassName('custom-pop-tmpl-wrapper') : [];
     const frameHosts = ['h5api.m.taobao.com', 'h5api.m.tmall.com'];
     const closeIcon = '/tfs/TB1QZN.CYj1gK0jSZFuXXcrHpXa-200-200.png';
     let pending = false;
@@ -194,7 +195,33 @@
         location.reload();
     }
 
-    function hasVisiblePopup() {
+    function hasHomePromotion() {
+        if (!homePopups.length || currentPage() !== 'home') return false;
+        for (const wrapper of homePopups) {
+            if (!wrapper.closest('#J_TBPC_POP_home')) continue;
+            // 模块类名末尾的构建哈希会变。“9.9 元超值好物精选”是背景图，页面文本中只有按钮和商品信息。
+            const panel = wrapper.querySelector(':scope > [class*="_popMask__"] > div');
+            if (!panel) continue;
+            let close;
+            if (panel.querySelector('[class*="_header__"] > [class*="_titleImage__"]')
+                && panel.querySelector('a[class*="_footer__"]')?.innerText.trim() === '去抢购') {
+                close = panel.querySelector(':scope > [class*="_closeBtn__"]');
+            } else if (panel.matches('[class*="_redPacketReminderWrapper__"]')
+                && panel.innerText.includes('红包即将过期')
+                && panel.querySelector('a[class*="_redPacketPopupActionBtn__"]')?.innerText.trim() === '查看可用商品') {
+                close = panel.querySelector(':scope > [class*="_redPacketPopupClose__"]');
+            }
+            if (!close?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+            // 关闭按钮中心实际命中的是内部的叉号或图片。
+            const rect = close.getBoundingClientRect();
+            if (!rect.width || !rect.height) continue;
+            const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+            if (close.contains(hit)) return true;
+        }
+        return false;
+    }
+
+    function hasVisibleCaptcha() {
         for (const widget of widgets) {
             if (widget.parentElement !== document.body) continue;
             const frame = widget.querySelector(':scope > iframe');
@@ -210,9 +237,13 @@
             const rect = icon.getBoundingClientRect();
             if (!rect.width || !rect.height || !frame.getClientRects().length) continue;
             if (document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) !== icon) continue;
-            return !document.body.innerText.includes('访问异常提示');
+            return true;
         }
         return false;
+    }
+
+    function hasVisiblePopup() {
+        return (hasVisibleCaptcha() || hasHomePromotion()) && !document.body.innerText.includes('访问异常提示');
     }
 
     function checkPopup() {
@@ -223,7 +254,7 @@
     }
 
     function scheduleCheck() {
-        if (pending || !widgets.length) return;
+        if (pending || (!widgets.length && !homePopups.length)) return;
         pending = true;
         requestAnimationFrame(checkPopup);
     }

@@ -15,6 +15,27 @@ const searchPopup = popup.replace(frame, 'https://h5api.m.taobao.com//h5/mtop.tr
 const collectionPopup = popup.replace(frame, 'https://h5api.m.taobao.com//h5/mtop.taobao.mercury.platform.collections.get/5.1/_____tmd_____/punish');
 const cart = 'https://cart.taobao.com/cart.htm';
 const purchases = 'https://buyertrade.taobao.com/trade/itemlist/list_bought_items.htm';
+const home = 'https://www.taobao.com/';
+// 保留首页两种弹窗的模块结构，使用虚构的类名后缀，标题背景图不提供文字。
+function homePromotion(content) {
+    return `<div id="J_TBPC_POP_home"><div class="custom-pop-tmpl-wrapper">
+        <div class="index_module_popMask__demo" style="position:fixed;inset:0">${content}</div>
+    </div></div>`;
+}
+const deals = homePromotion(`<div class="index_module_wrap__abc">
+    <div class="index_module_closeBtn__abc"><div class="index_module_cross__abc">×</div></div>
+    <div class="index_module_header__abc"><div class="index_module_titleImage__abc"></div></div>
+    <div class="index_module_contentWrap__abc"><a>示例商品</a></div>
+    <div class="index_module_footerWrap__abc"><a class="index_module_footer__abc">去抢购</a></div>
+</div>`);
+const reminder = homePromotion(`<div class="index_module_redPacketReminderWrapper__xyz">
+    <div class="index_module_redPacketReminderTitle__xyz">你的红包 01 天后失效</div>
+    <div class="index_module_redPacketPopupContent__xyz">
+        <div>你有 8 元<br>红包即将过期</div>
+        <div><a class="index_module_redPacketPopupActionBtn__xyz">查看可用商品</a></div>
+    </div>
+    <div class="index_module_redPacketPopupClose__xyz"><img style="position:static"></div>
+</div>`);
 let browser;
 before(async () => { browser = await chromium.launch({ channel: process.env.BROWSER || 'chrome' }); });
 after(async () => { await browser?.close(); });
@@ -189,7 +210,6 @@ test('搜索页显示访问异常提示时不刷新', async t => {
 });
 
 test('淘宝首页无需商品或搜索参数，两个入口及不同来源共用一次刷新机会', async t => {
-    const home = 'https://www.taobao.com/';
     const matches = Array.from(script.matchAll(/^\/\/ @match\s+(\S+)/gm), match => match[1]);
     for (const path of ['', '?*', 'index.htm*']) {
         assert.ok(matches.includes(home + path));
@@ -204,6 +224,54 @@ test('淘宝首页无需商品或搜索参数，两个入口及不同来源共�
     await page.goto(home + 'index.htm?spm=other');
     await afterPaint(page);
     assert.equal(await page.evaluate(() => window.loadNumber), 4);
+});
+
+test('淘宝首页图片标题的超值好物弹窗触发刷新，与红包和验证码共用次数', async t => {
+    const page = await open(t, deals, home, 4);
+    await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
+    await afterPaint(page);
+    assert.deepEqual(await page.evaluate(() => Object.entries(sessionStorage)), [['taobao-popup-closer:reloaded:home', '1']]);
+    for (const html of [reminder, searchPopup]) {
+        await page.goto(home + 'index.htm');
+        await page.evaluate(value => { document.body.innerHTML = value; }, html);
+        await afterPaint(page);
+    }
+});
+
+test('淘宝首页延迟出现的红包提醒在可见且未被遮挡时才刷新，保留网址', async t => {
+    const url = home + 'index.htm?spm=demo';
+    const page = await open(t, '', url, 2);
+    await page.evaluate(html => {
+        document.body.innerHTML = html;
+        document.body.firstElementChild.hidden = true;
+    }, reminder);
+    await afterPaint(page);
+    await page.evaluate(() => {
+        document.body.firstElementChild.hidden = false;
+        document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;inset:0;z-index:10"></div>');
+    });
+    await afterPaint(page);
+    assert.equal(await page.evaluate(() => window.loadNumber), 1);
+    await page.evaluate(() => document.body.lastElementChild.remove());
+    await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
+    assert.equal(page.url(), url);
+});
+
+test('普通促销、其他弹窗、异常提示及离开淘宝首页后均不触发促销刷新', async t => {
+    const page = await open(t, '', home);
+    for (const html of [deals.replace('J_TBPC_POP_home', 'recommend'), deals.replace('去抢购', '查看更多'),
+        deals.replace('_titleImage__', '_banner__'), reminder.replace('红包即将过期', '领取红包'),
+        reminder.replace('_redPacketPopupClose__', '_other__'), '<p>访问异常提示</p>' + deals]) {
+        await page.evaluate(value => { document.body.innerHTML = value; }, html);
+        await afterPaint(page);
+    }
+    await page.evaluate(html => {
+        history.pushState(null, '', '/other');
+        document.body.innerHTML = html;
+    }, reminder);
+    await afterPaint(page);
+    assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+    await afterPaint(await open(t, deals, 'https://www.tmall.com/'));
 });
 
 test('从带参数的淘宝首页入口进入，延迟弹窗刷新后保留网址', async t => {
