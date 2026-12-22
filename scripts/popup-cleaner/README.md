@@ -2,6 +2,8 @@
 
 [Greasy Fork 安装页](https://greasyfork.org/zh-CN/scripts/612336) · [项目主页](https://github.com/zhiqiangme/UserScripts) · [反馈问题](https://github.com/zhiqiangme/UserScripts/issues)
 
+![遇到可关闭验证码弹窗时限次刷新恢复浏览的前后对比](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/popup-cleaner/assets/example.png)
+
 ## 如何使用
 
 安装或更新后刷新已打开的页面即可。脚本只在下列 HTTPS 顶层页面运行。

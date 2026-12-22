@@ -9,6 +9,8 @@
 
 ![网址净化助手处理同一商品链接的两种结果](scripts/url-cleaner/assets/example.png)
 
+![弹窗清理助手处理淘宝验证码弹窗的前后对比效果](scripts/popup-cleaner/assets/example.png)
+
 ## 安装
 
 1. 安装并启用 [Tampermonkey](https://www.tampermonkey.net/)。
