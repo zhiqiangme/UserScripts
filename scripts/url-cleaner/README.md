@@ -1,4 +1,4 @@
-**网址净化助手** 会精简淘宝、天猫常用页面和哔哩哔哩（B 站）视频链接。查订单时保留订单号，搜索时保留关键词和筛选条件，分享视频时保留分 P 和播放时间。分享商品时可以选择是否保留颜色或尺寸。
+**网址净化助手** 会精简淘宝、天猫常用页面、哔哩哔哩（B 站）视频和 Google 搜索链接。查订单时保留订单号，搜索时保留关键词、视图和筛选条件，分享视频时保留分 P 和播放时间。分享商品时可以选择是否保留颜色或尺寸。
 
 [Greasy Fork 安装页](https://greasyfork.org/zh-CN/scripts/611356) · [项目主页](https://github.com/zhiqiangme/UserScripts) · [反馈问题](https://github.com/zhiqiangme/UserScripts/issues)
 
@@ -6,7 +6,7 @@
 
 ## 如何使用
 
-安装后刷新已打开的淘宝、天猫或 B 站页面。脚本自动精简地址栏和页面中符合条件的链接，包括滚动加载的商品和视频卡片。净化地址栏时不会重新加载页面，也不会新增浏览历史记录。
+安装后刷新已打开的淘宝、天猫、B 站或 Google 搜索页面。脚本自动精简地址栏和页面中符合条件的链接，包括滚动加载的商品、视频卡片和搜索标签。净化地址栏时不会重新加载页面，也不会新增浏览历史记录。
 
 打开商品详情页，点击 Tampermonkey 图标，选择 **复制商品链接（保留规格）** 或 **复制商品链接（仅商品 ID）**。复制命令只改变剪贴板内容。无法安全处理当前网址时，菜单不显示这两条命令。
 
@@ -28,6 +28,15 @@
 
 - 原链接 `https://www.bilibili.com/video/BV1U8mQz8EBr/?trackid=demo`
 - 精简后 `https://www.bilibili.com/video/BV1U8mQz8EBr`
+
+### Google 搜索
+
+在 `www.google.com`、`www.google.com.hk`、`www.google.com.tw` 和 `www.google.co.jp` 的 `/search` 页面上，脚本只清理已确认的追踪、会话、视口和已知入口参数（如 `sca_esv`、`sxsrf`、`ei`、`sei`、`ved`、`oq`、`uact`、`gs_lcrp`、`gs_lp`、`gs_lcp`、`gs_l`、`sclient`、`aqs`、`sourceid`、`client`、`rlz`、`iflsig`、`biw`、`bih`、`dpr`、`sa`、`fbs`、`sstk`、`cshid`、`opi` 以及 `source=hp`、`source=lnms`、`source=lnt`）。搜索词的原始编码（`q`）、视图与标签（`udm`、`tbm`）、时间及高级筛选（`tbs`）、分页（`start`）、语言地区和图片预览锚点（`#sv=...`）都会保留。
+
+- 原链接 `https://www.google.com/search?q=%E6%B7%98%E5%AE%9D&sca_esv=demo&sxsrf=sample&ei=demo`
+- 精简后 `https://www.google.com/search?q=%E6%B7%98%E5%AE%9D`
+
+为避免影响会话和交互，遇到 AI 模式（`udm=50`）、人机验证豁免（`google_abuse`）、识图会话（`gsessionid`、`vsrid`、`lsessionid`、`lns_surface`）、手气不错（`btnI`）以及多账号（`authuser`）等认证或签名参数时，整条链接保持原样。脚本不运行在 `/sorry/index` 或其他 Google 服务页面，也不修改外链的 `ping` 属性和 `/goto` 跳转地址。
 
 ### 淘宝、天猫的订单与个人中心
 

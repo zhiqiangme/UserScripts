@@ -63,6 +63,7 @@ const favorites = 'https://i.taobao.com/my_itaobao/itao-tool/collect';
 const cartQuery = '?spm=demo&from=mini&ad_id=&am_id=&cm_id=&pm_id=sample';
 const bilibili = 'https://www.bilibili.com';
 const video = bilibili + '/video/BV1U8mQz8EBr';
+const googleSearch = 'https://www.google.com/search';
 
 for (const [name, base, query] of [
     ['购物车根路径', cartRoot, '?spm=pc_detail.30350276.addcart.message'],
@@ -71,6 +72,7 @@ for (const [name, base, query] of [
     ['收藏夹', favorites, '?spm=demo.boughtlist'],
     ['淘宝首页', home, '?spm=demo.collect'],
     ['B 站视频', video, '/?trackid=web_pegasus_0.router-web-pegasus-demo.123.456'],
+    ['Google 搜索', googleSearch + '?q=%E6%B7%98%E5%AE%9D', '&sca_esv=demo&sxsrf=sample%3A1700000000000&ei=demo'],
 ]) {
     test(name + '净化地址栏和网页链接，关闭后恢复，不显示商品复制菜单', async t => {
         const url = base + query;
@@ -116,6 +118,62 @@ test('B 站首页动态视频链接只清理指定域名和路径，跳过签名
     assert.equal(page.url(), url);
     assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.getAttribute('href'))),
         [...keep, video + '?p=3']);
+});
+
+test('Google 搜索多地区站点保留搜索词编码、视图、筛选、分页和图片预览锚点', async t => {
+    const hosts = ['www.google.com', 'www.google.com.hk', 'www.google.com.tw', 'www.google.co.jp'];
+    const track = '&sca_esv=demo&sxsrf=sample%3A1700000000000&ei=demo&sei=demo&ved=demo&oq=tb&uact=5'
+        + '&gs_lcrp=demo&gs_lp=demo&gs_lcp=demo&gs_l=demo&sclient=gws-wiz-serp&aqs=demo&sourceid=chrome'
+        + '&client=firefox&rlz=demo&iflsig=demo&biw=1280&bih=800&dpr=1.25&sa=X&fbs=demo&sstk=demo&cshid=demo&opi=demo';
+    const cases = [
+        [hosts[0], '?q=%E6%B7%98%E5%AE%9D+site%3Ataobao.com&start=10', '&source=hp'],
+        [hosts[1], '?udm=2&q=A%20B~C', '&source=lnms', '#sv=demoPreview'],
+        [hosts[2], '?q=book&tbs=qdr:y&hl=zh-TW', '&source=lnt'],
+        [hosts[3], '?q=test&tbm=nws&source=custom&gl=jp', ''],
+    ];
+    const html = cases.map(([host, keep, src, hash = '']) =>
+        `<a href="https://${host}/search${keep}${track}${src}${hash}">入口</a>`).join('');
+    const page = await open(t, `https://${hosts[0]}/search${cases[0][1]}${track}&source=hp`, html);
+    assert.equal(page.url(), `https://${hosts[0]}/search${cases[0][1]}`);
+    assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.href)),
+        cases.map(([host, keep, , hash = '']) => `https://${host}/search${keep}${hash}`));
+    assert.deepEqual(await page.evaluate(() => copyCommands()), []);
+    await page.evaluate(() => history.pushState({ preview: 1 }, '',
+        '/search?sa=N&sca_esv=x&sxsrf=y&udm=2&fbs=z&q=%E6%B7%98%E5%AE%9D&ved=v&biw=1280&bih=800&dpr=1.25#sv=demo'));
+    assert.equal(page.url(), googleSearch + '?udm=2&q=%E6%B7%98%E5%AE%9D#sv=demo');
+    assert.deepEqual(await page.evaluate(() => history.state), { preview: 1 });
+});
+
+test('Google 搜索页动态链接净化相对搜索路径，跳过 AI 模式、验证豁免、识图和跳转链接', async t => {
+    const page = await open(t, googleSearch + '?q=demo');
+    const keep = [
+        '/search?q=demo&udm=50&sca_esv=x&sxsrf=y&fbs=z&aep=1&sa=X&ved=v',
+        '/search?q=demo&sca_esv=x&google_abuse=GOOGLE_ABUSE_EXEMPTION%3Ddemo',
+        '/search?q=demo&sca_esv=x&gsessionid=demo',
+        '/search?q=demo&sca_esv=x&vsrid=demo',
+        '/search?q=demo&sca_esv=x&lsessionid=demo',
+        '/search?q=demo&sca_esv=x&lns_surface=demo',
+        '/search?q=demo&btnI=1&iflsig=demo&sca_esv=x',
+        '/search?q=demo&sca_esv=x&authuser=1',
+        '/search?q=demo&sca_esv=x&redirect_url=demo',
+        '/search?q=demo&sca_esv_extra=keep',
+        '/search/other?q=demo&sca_esv=x',
+        '/sorry/index?continue=https%3A%2F%2Fwww.google.com%2Fsearch%3Fq%3Ddemo&q=token&sca_esv=x',
+        '/goto?url=CAESdemo&gsessionid=demo',
+        '/url?sa=t&source=web&url=https%3A%2F%2Fexample.com&ved=v',
+        'https://maps.google.com/maps?sca_esv=x&q=demo&fbs=y&ved=z',
+        'https://www.google.com/travel/flights?sca_esv=x&q=demo&fbs=y&ved=z',
+        'https://www.google.com.example.com/search?q=demo&sca_esv=x',
+    ];
+    await page.evaluate(links => {
+        for (const href of links) {
+            const anchor = document.createElement('a');
+            anchor.setAttribute('href', href);
+            document.body.append(anchor);
+        }
+    }, [...keep, '/search?q=demo&start=20&sca_esv=x&sxsrf=y&ei=z&sa=N&sstk=w&ved=v']);
+    assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.getAttribute('href'))),
+        [...keep, googleSearch + '?q=demo&start=20']);
 });
 
 test('订单筛选和同页翻页保留原始编码、重复参数、无值标记和锚点', async t => {
@@ -378,6 +436,10 @@ test('脚本管理器 urlchange 事件和动态下载链接', async t => {
 
 test('安装文件声明完整权限，两个更新地址指向同一份脚本', () => {
     assert.match(script, /^\/\/ @match\s+\*:\/\/www\.bilibili\.com\/\*$/m);
+    for (const host of ['www.google.com', 'www.google.com.hk', 'www.google.com.tw', 'www.google.co.jp']) {
+        assert.match(script, new RegExp(`^// @match\\s+\\*://${host.replaceAll('.', '\\.')}/search\\*$`, 'm'));
+    }
+    assert.doesNotMatch(script, /^\/\/ @match\s+\*:\/\/\*\.google\./m);
     const grants = new Set([...script.matchAll(/^\/\/ @grant\s+(\S+)/gm)].map(m => m[1]));
     const used = new Set(script.match(/\bGM_\w+(?=\()|window\.onurlchange(?= )/g));
     assert.deepEqual(grants, used);

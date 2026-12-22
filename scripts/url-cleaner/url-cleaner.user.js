@@ -2,9 +2,9 @@
 // @name         网址净化助手
 // @name:en      URL Cleaner
 // @namespace    https://github.com/zhiqiangme/UserScripts
-// @version      1.3.0
-// @description  精简淘宝、天猫的商品、搜索、店铺、个人中心、订单详情和物流链接，以及 B 站视频链接。保留订单号、筛选条件和播放进度，支持复制商品链接。
-// @description:en Clean Taobao and Tmall product, search, shop, account, order and logistics links and Bilibili video links. Keep order IDs, filters and playback times.
+// @version      1.4.0
+// @description  精简淘宝、天猫常用页面、B 站视频和 Google 搜索链接。保留订单号、筛选条件、搜索视图和播放进度，支持复制商品链接。
+// @description:en Clean Taobao, Tmall, Bilibili video, and Google Search links. Keep order IDs, filters, search views, and playback times.
 // @author       zhiqiangme
 // @license      MIT
 // @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/url-cleaner
@@ -15,6 +15,10 @@
 // @match        *://*.taobao.com/*
 // @match        *://*.tmall.com/*
 // @match        *://www.bilibili.com/*
+// @match        *://www.google.com/search*
+// @match        *://www.google.com.hk/search*
+// @match        *://www.google.com.tw/search*
+// @match        *://www.google.co.jp/search*
 // @run-at       document-end
 // @noframes
 // @grant        GM_registerMenuCommand
@@ -98,6 +102,13 @@
     }
     const videoRoute = /^www\.bilibili\.com\/video\/(?:BV[0-9A-Za-z]{10}|av\d+)\/?$/;
     const videoTracking = /^(?:trackid|spm_id_from|vd_source)(?:=|$)/;
+    const googleSearchRoutes = new Set([
+        'www.google.com/search', 'www.google.com.hk/search',
+        'www.google.com.tw/search', 'www.google.co.jp/search',
+    ]);
+    // 仅清理确认的搜索追踪、视口和已知入口参数，保留搜索词编码、视图、筛选和分页。
+    const googleSearchTracking = /^(?:(?:sca_esv|sxsrf|ei|sei|ved|oq|uact|gs_lcrp|gs_lp|gs_lcp|gs_l|sclient|aqs|sourceid|client|rlz|iflsig|biw|bih|dpr|sa|fbs|sstk|cshid|opi)(?:=|$)|source=(?:hp|lnms|lnt)$)/;
+    const googleSearchProtected = /^(?:google_abuse|gsessionid|vsrid|lsessionid|lns_surface|btnI)$/i;
 
     const defaults = { address: true, links: true, sku: true };
     const settings = { ...defaults, ...GM_getValue('settings', {}) };
@@ -113,7 +124,9 @@
         const route = url.host + url.pathname;
         const rule = productRules.get(route);
         const isVideo = videoRoute.test(route);
-        const tracking = isVideo ? videoTracking : navigationTracking(url, route);
+        const isGoogleSearch = googleSearchRoutes.has(route);
+        const tracking = isVideo ? videoTracking
+            : isGoogleSearch ? googleSearchTracking : navigationTracking(url, route);
         if (!rule && !tracking) return null;
 
         const params = url.searchParams;
@@ -121,6 +134,13 @@
             // 订单号可能超过安全整数范围，仅验证格式，原值连同其他业务参数原样保留。
             const ids = params.getAll('biz_order_id');
             if (ids.length !== 1 || !/^\d+$/.test(ids[0])) return null;
+        }
+        if (isGoogleSearch) {
+            // AI 模式、人机验证豁免、识图会话和手气不错依赖原始会话参数，整条跳过。
+            if (params.getAll('udm').includes('50')) return null;
+            for (const key of params.keys()) {
+                if (googleSearchProtected.test(key)) return null;
+            }
         }
         // 签名、回跳、优惠和特殊交易可能依赖完整查询串，整条跳过。
         for (const key of params.keys()) {
