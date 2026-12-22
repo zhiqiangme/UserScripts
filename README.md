@@ -5,7 +5,7 @@
 | 脚本 | 适用网站 | 功能 | 版本 | 安装 |
 | --- | --- | --- | --- | --- |
 | [网址净化助手](scripts/url-cleaner/README.md) | 淘宝、天猫、哔哩哔哩 | 精简商品、搜索、店铺、个人中心、购物车、订单、物流和 B 站视频链接 | 1.3.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/611356) · [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js) |
-| [淘宝天猫商品页验证码弹窗关闭助手](scripts/taobao-popup-closer/README.md) | 淘宝、天猫的首页、商品、搜索、购物车、已买到、收藏等页面 | 遇到可关闭的验证码弹窗，或淘宝首页的超值好物精选、红包过期提醒弹窗时限次刷新 | 1.3.0 | [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/taobao-popup-closer/taobao-popup-closer.user.js) |
+| [淘宝天猫商品页验证码弹窗关闭助手](scripts/taobao-popup-closer/README.md) | 淘宝、天猫的首页、商品、搜索、购物车、已买到、收藏等页面 | 遇到可关闭的验证码弹窗，或淘宝首页的超值好物精选、红包过期提醒弹窗时限次刷新 | 1.4.0 | [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/taobao-popup-closer/taobao-popup-closer.user.js) |
 
 ![网址净化助手处理同一商品链接的两种结果](scripts/url-cleaner/assets/example.png)
 

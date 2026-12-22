@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         淘宝天猫商品页验证码弹窗关闭助手
 // @namespace    https://github.com/zhiqiangme/UserScripts
-// @version      1.3.0
+// @version      1.4.0
 // @description  淘宝、天猫常用页面出现可关闭的验证码弹窗，或淘宝首页出现超值好物精选、红包即将过期弹窗时限次刷新，不模拟点击。
 // @author       zhiqiangme
 // @license      MIT
