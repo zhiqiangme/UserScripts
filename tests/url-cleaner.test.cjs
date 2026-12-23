@@ -63,6 +63,7 @@ const favorites = 'https://i.taobao.com/my_itaobao/itao-tool/collect';
 const cartQuery = '?spm=demo&from=mini&ad_id=&am_id=&cm_id=&pm_id=sample';
 const bilibili = 'https://www.bilibili.com';
 const video = bilibili + '/video/BV1U8mQz8EBr';
+const bilibiliSpace = 'https://space.bilibili.com/123456';
 const googleSearch = 'https://www.google.com/search';
 
 for (const [name, base, query] of [
@@ -73,6 +74,7 @@ for (const [name, base, query] of [
     ['淘宝首页', home, '?spm=demo.collect'],
     ['B 站视频', video, '/?trackid=web_pegasus_0.router-web-pegasus-demo.123.456'],
     ['B 站嵌入视频', bilibili + '/video/BV18CynzzECn', '/?spm_id_from=888.80997.embed_other.whitelist&bvid=BV18CynzzECn'],
+    ['B 站个人主页', bilibiliSpace, '?spm_id_from=333.337.0.0'],
     ['Google 搜索', googleSearch + '?q=%E6%B7%98%E5%AE%9D', '&sca_esv=demo&sxsrf=sample%3A1700000000000&ei=demo'],
 ]) {
     test(name + '净化地址栏和网页链接，关闭后恢复，不显示商品复制菜单', async t => {
@@ -130,10 +132,53 @@ test('B 站首页动态视频链接只清理指定域名和路径，跳过签名
             anchor.setAttribute('href', href);
             document.body.append(anchor);
         }
-    }, [...keep, '/video/BV1U8mQz8EBr?trackid=x&p=3']);
+    }, [...keep, '/video/BV1U8mQz8EBr?trackid=x&p=3', '//space.bilibili.com/123456/?spm_id_from=333.788.upinfo.head.click']);
     assert.equal(page.url(), url);
     assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.getAttribute('href'))),
-        [...keep, video + '?p=3']);
+        [...keep, video + '?p=3', bilibiliSpace]);
+});
+
+test('B 站个人空间净化主页与常见栏目，保留筛选参数、编码和锚点，跳过设置及异常路径', async t => {
+    const longSpace = 'https://space.bilibili.com/9007199254740993';
+    const keep = [
+        'https://space.bilibili.com/?spm_id_from=333.337.0.0',
+        'https://space.bilibili.com/abc?spm_id_from=333.337.0.0',
+        bilibiliSpace + '//?spm_id_from=333.337.0.0',
+        bilibiliSpace + '/setting?spm_id_from=333.999.0.0',
+        bilibiliSpace + '/other?spm_id_from=333.999.0.0',
+        bilibiliSpace + '/lists/78901/extra?spm_id_from=333.999.0.0',
+        bilibiliSpace + '?spm_id_from=333.337.0.0&sign=demo',
+        bilibiliSpace + '?spm_id_from=333.337.0.0&redirect_url=demo',
+        bilibiliSpace + '?spm_id_from_extra=x',
+        bilibiliSpace + '?bvid=BV18CynzzECn',
+        'https://space.bilibili.com.example.com/123456?spm_id_from=333.337.0.0',
+    ];
+    const cleanable = [
+        ['//space.bilibili.com/123456/?spm_id_from=333.788.upinfo.head.click', bilibiliSpace],
+        ['//space.bilibili.com/9007199254740993/', longSpace],
+        ['/123456/dynamic/?from_spmid=333.999.0.0&vd_source=demo#top', bilibiliSpace + '/dynamic#top'],
+        ['/123456/upload/video?tid=0&pn=2&spm_id_from=333.1387.0.0&trackid=demo', bilibiliSpace + '/upload/video?tid=0&pn=2'],
+        ['/123456/lists/78901/?type=season&spm_id_from=333.1387.0.0', bilibiliSpace + '/lists/78901?type=season'],
+        ['/123456/favlist?fid=456&ftype=create&spm_id_from=333.999.0.0', bilibiliSpace + '/favlist?fid=456&ftype=create'],
+        ['/123456/search/video?keyword=A%20B~C&spm_id_from=333.999.0.0', bilibiliSpace + '/search/video?keyword=A%20B~C'],
+        ['//www.bilibili.com/video/BV1U8mQz8EBr/?spm_id_from=333.1387.homepage.video_card.click', video],
+    ];
+    const page = await open(t, bilibiliSpace + '/?spm_id_from=333.337.0.0&from_spmid=demo&vd_source=demo');
+    assert.equal(page.url(), bilibiliSpace);
+    assert.deepEqual(await page.evaluate(() => copyCommands()), []);
+    await page.evaluate(() => history.pushState({ tab: 'lists' }, '',
+        '/123456/lists/78901?type=series&spm_id_from=333.1387.0.0&trackid=demo#season'));
+    assert.equal(page.url(), bilibiliSpace + '/lists/78901?type=series#season');
+    assert.deepEqual(await page.evaluate(() => history.state), { tab: 'lists' });
+    await page.evaluate(links => {
+        for (const href of links) {
+            const anchor = document.createElement('a');
+            anchor.setAttribute('href', href);
+            document.body.append(anchor);
+        }
+    }, [...keep, ...cleanable.map(([href]) => href)]);
+    assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.getAttribute('href'))),
+        [...keep, ...cleanable.map(([, expected]) => expected)]);
 });
 
 test('Google 搜索多地区站点保留搜索词编码、视图、筛选、分页和图片预览锚点', async t => {
@@ -452,6 +497,8 @@ test('脚本管理器 urlchange 事件和动态下载链接', async t => {
 
 test('安装文件声明完整权限，两个更新地址指向同一份脚本', () => {
     assert.match(script, /^\/\/ @match\s+\*:\/\/www\.bilibili\.com\/\*$/m);
+    assert.match(script, /^\/\/ @match\s+\*:\/\/space\.bilibili\.com\/\*$/m);
+    assert.doesNotMatch(script, /^\/\/ @match\s+\*:\/\/\*\.bilibili\./m);
     for (const host of ['www.google.com', 'www.google.com.hk', 'www.google.com.tw', 'www.google.co.jp']) {
         assert.match(script, new RegExp(`^// @match\\s+\\*://${host.replaceAll('.', '\\.')}/search\\*$`, 'm'));
     }

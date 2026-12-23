@@ -1,4 +1,4 @@
-**网址净化助手** 会精简淘宝、天猫常用页面、哔哩哔哩（B 站）视频和 Google 搜索链接。查订单时保留订单号，搜索时保留关键词、视图和筛选条件，分享视频时保留分 P 和播放时间。分享商品时可以选择是否保留颜色或尺寸。
+**网址净化助手** 会精简淘宝、天猫常用页面、哔哩哔哩（B 站）视频与个人空间和 Google 搜索链接。查订单时保留订单号，搜索时保留关键词、视图和筛选条件，分享视频时保留分 P 和播放时间。分享商品时可以选择是否保留颜色或尺寸。
 
 [Greasy Fork 安装页](https://greasyfork.org/zh-CN/scripts/611356) · [项目主页](https://github.com/zhiqiangme/UserScripts) · [反馈问题](https://github.com/zhiqiangme/UserScripts/issues)
 
@@ -22,12 +22,18 @@
 
 ## 适用范围
 
-### B 站视频链接
+### B 站视频与个人空间
 
-在 `www.bilibili.com` 上，脚本会精简 `/video/BV…` 和 `/video/av…` 视频链接，去掉末尾的斜杠和 `trackid`、`spm_id_from`、`vd_source`。只有当 `bvid` 与路径中的 BV 号完全一致时，才会去掉这个重复参数。分 P（`p`）、播放时间（包括 `t=0.9` 这样的小数秒）、其他参数和评论锚点都会保留。带有已识别的签名、授权或回跳参数的链接会整条跳过。
+在 `www.bilibili.com` 和 `space.bilibili.com` 上，脚本会移除 `trackid`、`spm_id_from`、`from_spmid`、`vd_source` 以及路径末尾多余的斜杠。
 
-- 原链接 `https://www.bilibili.com/video/BV18CynzzECn/?spm_id_from=demo&bvid=BV18CynzzECn&t=0.9`
-- 精简后 `https://www.bilibili.com/video/BV18CynzzECn?t=0.9`
+- **视频链接**：匹配 `www.bilibili.com/video/BV…` 和 `/video/av…`。只有当 `bvid` 与路径中的 BV 号完全一致时，才会去掉这个重复参数。分 P（`p`）、播放时间（包括 `t=0.9` 这样的小数秒）、其他参数和评论锚点都会保留。
+  - 原链接 `https://www.bilibili.com/video/BV18CynzzECn/?spm_id_from=demo&bvid=BV18CynzzECn&t=0.9`
+  - 精简后 `https://www.bilibili.com/video/BV18CynzzECn?t=0.9`
+- **个人空间**：匹配 `space.bilibili.com/<UID>` 主页以及动态、投稿、合集和系列、收藏夹、追番追剧、关注/粉丝、空间搜索等常见浏览栏目，同时精简页面内指向 UP 主空间和视频的链接。合集类型（`type`）、收藏夹编号（`fid`、`ftype`）、筛选、分页、搜索词和锚点都会保留；空间设置等未列入的子路径会保持原样。
+  - 原链接 `https://space.bilibili.com/123456?spm_id_from=demo`
+  - 精简后 `https://space.bilibili.com/123456`
+
+带有已识别的签名、授权或回跳参数的链接会整条跳过。
 
 ### Google 搜索
 

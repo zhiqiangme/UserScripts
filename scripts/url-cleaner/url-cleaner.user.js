@@ -2,9 +2,9 @@
 // @name         网址净化助手
 // @name:en      URL Cleaner
 // @namespace    https://github.com/zhiqiangme/UserScripts
-// @version      1.4.1
-// @description  精简淘宝、天猫常用页面、B 站视频和 Google 搜索链接。保留订单号、筛选条件、搜索视图和播放进度，支持复制商品链接。
-// @description:en Clean Taobao, Tmall, Bilibili video, and Google Search links. Keep order IDs, filters, search views, and playback times.
+// @version      1.5.0
+// @description  精简淘宝、天猫常用页面、B 站视频与个人空间和 Google 搜索链接。保留订单号、筛选条件、搜索视图和播放进度，支持复制商品链接。
+// @description:en Clean Taobao, Tmall, Bilibili video and space, and Google Search links. Keep order IDs, filters, search views, and playback times.
 // @author       zhiqiangme
 // @license      MIT
 // @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/url-cleaner
@@ -15,6 +15,7 @@
 // @match        *://*.taobao.com/*
 // @match        *://*.tmall.com/*
 // @match        *://www.bilibili.com/*
+// @match        *://space.bilibili.com/*
 // @match        *://www.google.com/search*
 // @match        *://www.google.com.hk/search*
 // @match        *://www.google.com.tw/search*
@@ -101,7 +102,23 @@
         return null;
     }
     const videoRoute = /^www\.bilibili\.com\/video\/(?:(BV[0-9A-Za-z]{10})|av\d+)\/?$/;
-    const videoTracking = /^(?:trackid|spm_id_from|vd_source)(?:=|$)/;
+    // 仅匹配 B 站个人空间主页及常见浏览栏目，跳过设置页或未确认子路径。
+    const spaceSections = new Set([
+        '', 'dynamic', 'upload', 'upload/video', 'upload/opus', 'upload/audio',
+        'video', 'opus', 'article', 'audio', 'album', 'lists',
+        'channel/index', 'channel/detail', 'channel/series', 'channel/seriesdetail', 'channel/collectiondetail',
+        'favlist', 'bangumi', 'cinema', 'subs', 'pugv',
+        'relation/follow', 'relation/fans', 'fans/follow', 'fans/fans', 'fans/tags',
+        'search', 'search/video', 'search/dynamic', 'search/opus', 'search/article', 'search/audio',
+    ]);
+    function isBilibiliSpace(url) {
+        if (url.host !== 'space.bilibili.com') return false;
+        const match = /^\/\d+(?:\/(.+?))?\/?$/.exec(url.pathname);
+        if (!match) return false;
+        const section = match[1] ?? '';
+        return spaceSections.has(section) || /^lists\/\d+$/.test(section);
+    }
+    const bilibiliTracking = /^(?:trackid|spm_id_from|from_spmid|vd_source)(?:=|$)/;
     const googleSearchRoutes = new Set([
         'www.google.com/search', 'www.google.com.hk/search',
         'www.google.com.tw/search', 'www.google.co.jp/search',
@@ -124,8 +141,9 @@
         const route = url.host + url.pathname;
         const rule = productRules.get(route);
         const video = videoRoute.exec(route);
+        const isSpace = isBilibiliSpace(url);
         const isGoogleSearch = googleSearchRoutes.has(route);
-        const tracking = video ? videoTracking
+        const tracking = video || isSpace ? bilibiliTracking
             : isGoogleSearch ? googleSearchTracking : navigationTracking(url, route);
         if (!rule && !tracking) return null;
 
@@ -153,7 +171,7 @@
         if (tracking) {
             // 按原始字段过滤，保留分 P、播放时间、订单筛选等参数的编码及顺序。
             const original = url.href;
-            if (video) url.pathname = url.pathname.replace(/\/$/, '');
+            if (video || isSpace) url.pathname = url.pathname.replace(/\/$/, '');
             // BV 号区分大小写，av 路径无法确认 bvid 是否重复。
             const duplicateBvid = video?.[1] ? 'bvid=' + video[1] : null;
             const fields = url.search.slice(1).split('&');
