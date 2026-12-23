@@ -13,9 +13,9 @@
 
 ## 安装
 
-1. 安装并启用 [Tampermonkey](https://www.tampermonkey.net/)。
+1. 安装并启用 [Tampermonkey](https://www.tampermonkey.net/)、[Violentmonkey](https://violentmonkey.github.io/)（暴力猴）或 [ScriptCat](https://docs.scriptcat.org/)（脚本猫）。
 2. 从上表选择对应的 Greasy Fork（进入页面后点击“安装此脚本”）或 GitHub 链接安装。在脚本管理器中核对站点和权限后确认安装。
-3. 刷新目标网页。支持设置的脚本可通过浏览器工具栏中的 Tampermonkey 菜单调整。
+3. 刷新目标网页。支持设置的脚本可通过浏览器工具栏中的脚本管理器菜单调整。
 
 同一脚本只需选择一个渠道安装。
 
