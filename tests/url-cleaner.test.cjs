@@ -72,6 +72,7 @@ for (const [name, base, query] of [
     ['收藏夹', favorites, '?spm=demo.boughtlist'],
     ['淘宝首页', home, '?spm=demo.collect'],
     ['B 站视频', video, '/?trackid=web_pegasus_0.router-web-pegasus-demo.123.456'],
+    ['B 站嵌入视频', bilibili + '/video/BV18CynzzECn', '/?spm_id_from=888.80997.embed_other.whitelist&bvid=BV18CynzzECn'],
     ['Google 搜索', googleSearch + '?q=%E6%B7%98%E5%AE%9D', '&sca_esv=demo&sxsrf=sample%3A1700000000000&ei=demo'],
 ]) {
     test(name + '净化地址栏和网页链接，关闭后恢复，不显示商品复制菜单', async t => {
@@ -89,6 +90,21 @@ for (const [name, base, query] of [
         assert.equal(await page.locator('a').getAttribute('href'), url);
     });
 }
+
+test('B 站只去掉与路径完全相同的 bvid，保留小数播放时间', async t => {
+    const base = bilibili + '/video/BV18CynzzECn';
+    const keep = [
+        base + '?t=0.9',
+        base + '?bvid=BV18CynzzECN',
+        bilibili + '/video/av12345?bvid=BV18CynzzECn',
+        base + '?bvid=BV18CynzzECn&sign=demo',
+    ];
+    const links = [...keep, base + '?bvid=BV18CynzzECn'];
+    const page = await open(t, base + '?bvid=BV18CynzzECn&t=0.9',
+        links.map(href => '<a href="' + href + '">视频</a>').join(''));
+    assert.equal(page.url(), base + '?t=0.9');
+    assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.href)), [...keep, base]);
+});
 
 test('B 站同页切换视频保留分 P、播放时间、原始编码和评论锚点', async t => {
     const page = await open(t, video + '/');

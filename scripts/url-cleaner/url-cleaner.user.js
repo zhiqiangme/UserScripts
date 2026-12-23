@@ -2,7 +2,7 @@
 // @name         网址净化助手
 // @name:en      URL Cleaner
 // @namespace    https://github.com/zhiqiangme/UserScripts
-// @version      1.4.0
+// @version      1.4.1
 // @description  精简淘宝、天猫常用页面、B 站视频和 Google 搜索链接。保留订单号、筛选条件、搜索视图和播放进度，支持复制商品链接。
 // @description:en Clean Taobao, Tmall, Bilibili video, and Google Search links. Keep order IDs, filters, search views, and playback times.
 // @author       zhiqiangme
@@ -100,7 +100,7 @@
         }
         return null;
     }
-    const videoRoute = /^www\.bilibili\.com\/video\/(?:BV[0-9A-Za-z]{10}|av\d+)\/?$/;
+    const videoRoute = /^www\.bilibili\.com\/video\/(?:(BV[0-9A-Za-z]{10})|av\d+)\/?$/;
     const videoTracking = /^(?:trackid|spm_id_from|vd_source)(?:=|$)/;
     const googleSearchRoutes = new Set([
         'www.google.com/search', 'www.google.com.hk/search',
@@ -123,9 +123,9 @@
         if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.port || protectedPage(url)) return null;
         const route = url.host + url.pathname;
         const rule = productRules.get(route);
-        const isVideo = videoRoute.test(route);
+        const video = videoRoute.exec(route);
         const isGoogleSearch = googleSearchRoutes.has(route);
-        const tracking = isVideo ? videoTracking
+        const tracking = video ? videoTracking
             : isGoogleSearch ? googleSearchTracking : navigationTracking(url, route);
         if (!rule && !tracking) return null;
 
@@ -153,9 +153,11 @@
         if (tracking) {
             // 按原始字段过滤，保留分 P、播放时间、订单筛选等参数的编码及顺序。
             const original = url.href;
-            if (isVideo) url.pathname = url.pathname.replace(/\/$/, '');
+            if (video) url.pathname = url.pathname.replace(/\/$/, '');
+            // BV 号区分大小写，av 路径无法确认 bvid 是否重复。
+            const duplicateBvid = video?.[1] ? 'bvid=' + video[1] : null;
             const fields = url.search.slice(1).split('&');
-            const kept = fields.filter(field => !tracking.test(field));
+            const kept = fields.filter(field => field !== duplicateBvid && !tracking.test(field));
             if (kept.length !== fields.length) url.search = kept.join('&');
             if (url.href === original) return null;
             return { href: url.href, isProduct: false };

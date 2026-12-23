@@ -24,10 +24,10 @@
 
 ### B 站视频链接
 
-在 `www.bilibili.com` 上，脚本会精简 `/video/BV…` 和 `/video/av…` 视频链接，去掉末尾的斜杠和 `trackid`、`spm_id_from`、`vd_source`。分 P（`p`）、播放时间（`t`）、其他参数和评论锚点都会保留。带有已识别的签名、授权或回跳参数的链接会整条跳过。
+在 `www.bilibili.com` 上，脚本会精简 `/video/BV…` 和 `/video/av…` 视频链接，去掉末尾的斜杠和 `trackid`、`spm_id_from`、`vd_source`。只有当 `bvid` 与路径中的 BV 号完全一致时，才会去掉这个重复参数。分 P（`p`）、播放时间（包括 `t=0.9` 这样的小数秒）、其他参数和评论锚点都会保留。带有已识别的签名、授权或回跳参数的链接会整条跳过。
 
-- 原链接 `https://www.bilibili.com/video/BV1U8mQz8EBr/?trackid=demo`
-- 精简后 `https://www.bilibili.com/video/BV1U8mQz8EBr`
+- 原链接 `https://www.bilibili.com/video/BV18CynzzECn/?spm_id_from=demo&bvid=BV18CynzzECn&t=0.9`
+- 精简后 `https://www.bilibili.com/video/BV18CynzzECn?t=0.9`
 
 ### Google 搜索
 
