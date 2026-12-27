@@ -75,6 +75,9 @@ for (const [name, base, query] of [
     ['B 站视频', video, '/?trackid=web_pegasus_0.router-web-pegasus-demo.123.456'],
     ['B 站嵌入视频', bilibili + '/video/BV18CynzzECn', '/?spm_id_from=888.80997.embed_other.whitelist&bvid=BV18CynzzECn'],
     ['B 站个人主页', bilibiliSpace, '?spm_id_from=333.337.0.0'],
+    ['B 站搜索', 'https://search.bilibili.com/all?keyword=A%20B~C', '&from_source=web_dynamic_tag&search_source=5&spm_id_from=demo'],
+    ['B 站动态', 'https://t.bilibili.com/9007199254740993', '?share_source=copy_web&vd_source=demo'],
+    ['B 站直播间', 'https://live.bilibili.com/12345', '?session_id=demo&launch_id=123&live_from=71008&trackid=x'],
     ['Google 搜索', googleSearch + '?q=%E6%B7%98%E5%AE%9D', '&sca_esv=demo&sxsrf=sample%3A1700000000000&ei=demo'],
 ]) {
     test(name + '净化地址栏和网页链接，关闭后恢复，不显示商品复制菜单', async t => {
@@ -117,14 +120,19 @@ test('B 站同页切换视频保留分 P、播放时间、原始编码和评论�
     assert.deepEqual(await page.evaluate(() => history.state), { part: 2 });
 });
 
-test('B 站首页动态视频链接只清理指定域名和路径，跳过签名及回跳链接', async t => {
-    const url = bilibili + '/?trackid=keep';
+test('B 站首页和动态加载的链接只清理指定域名和路径，跳过签名及回跳链接', async t => {
+    const url = bilibili + '/?trackid=demo&foo=keep';
     const page = await open(t, url);
     const keep = [
-        '/bangumi/play/ep123?trackid=x', '/video/BVshort/?trackid=x',
+        '/bangumi/play/ep123/edit?trackid=x', '/video/BVshort/?trackid=x',
         video + '/other?trackid=x', video + '/?trackid=x&sign=demo',
         video + '/?trackid=x&redirect_url=demo', video + '?trackid_extra=x',
         'https://www.bilibili.com.example.com/video/av123/?trackid=x',
+        '/blackboard/era/demo.html?spm_id_from=x', '/opus/123?share_source=x&w_rid=demo&wts=123',
+        '/read/edit?spm_id_from=x', '/list/edit?vd_source=x', '/v/popular/other?track_id=x',
+        '//t.bilibili.com/settings?spm_id_from=x', '//live.bilibili.com/pay?live_from=x',
+        '//search.bilibili.com/other?from_source=x', '//search.bilibili.com/all?from_source=x&token=demo',
+        '//live.bilibili.com.example.com/123?live_from=x', '//b23.tv/abc?share_source=x',
     ];
     await page.evaluate(links => {
         for (const href of links) {
@@ -133,9 +141,48 @@ test('B 站首页动态视频链接只清理指定域名和路径，跳过签名
             document.body.append(anchor);
         }
     }, [...keep, '/video/BV1U8mQz8EBr?trackid=x&p=3', '//space.bilibili.com/123456/?spm_id_from=333.788.upinfo.head.click']);
-    assert.equal(page.url(), url);
+    assert.equal(page.url(), bilibili + '/?foo=keep');
     assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.getAttribute('href'))),
         [...keep, video + '?p=3', bilibiliSpace]);
+});
+
+test('B 站跨栏目链接保留播放、列表、分区、索引和评论定位参数', async t => {
+    const cases = [
+        ['/video/BV18CynzzECn/', '?p=2&t=0.9#reply123', '/video/BV18CynzzECn'],
+        ['/bangumi/play/ep123', '?t=0.9&bvid=BV18CynzzECn#reply123'],
+        ['/bangumi/play/ss456', '?ep_id=123'], ['/bangumi/media/md789/', '#detail'],
+        ['/anime/index/', '#area=2&order=3&page=2'], ['/guochuang/', ''], ['/movie/', ''],
+        ['/v/popular/weekly', '?num=123'], ['/v/popular/rank/all', '?day=3'],
+        ['/v/topic/detail/', '?topic_id=42'], ['/c/game/', '?tid=17'],
+        ['/read/home/', '?category=1'], ['/read/cv123/', '#reply42'],
+        ['/opus/9007199254740993', '?jump_opus=1&comment_on=1#reply123'],
+        ['/history', '?keyword=A%20B&page=2'], ['/watchlater/list', '?order=1'],
+        ['/list/watchlater', '?bvid=BV18CynzzECn&oid=987&t=0.9'],
+        ['/list/ml456', '?bvid=BV18CynzzECn&p=2&from_source=keep&session_id=keep'],
+    ];
+    const html = cases.map(([path, suffix]) => '<a href="' + path +
+        '?track_id=demo&share_source=copy_web&share_session_id=x&from_spmid=demo' +
+        suffix.replace(/^\?/, '&') + '">入口</a>').join('');
+    const page = await open(t, bilibili + '/', html);
+    assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.href)),
+        cases.map(([path, suffix, clean = path]) => bilibili + clean + suffix));
+});
+
+test('B 站搜索同页切换保留筛选和原始编码，直播与搜索的来源参数各自限定', async t => {
+    const search = 'https://search.bilibili.com';
+    const query = '?keyword=A%20B~C&order=click&duration=2&tids=17&page=3&o=60&live_from=keep';
+    const page = await open(t, search + '/all?keyword=demo',
+        '<a href="//live.bilibili.com/123?live_from=81003&broadcast_type=0&is_room_feed=1&from_source=keep">直播</a>' +
+        '<a href="//live.bilibili.com/p/eden/area-tags?parentAreaId=1&areaId=2&spm_id_from=x">分区</a>');
+    for (const type of ['video', 'bangumi', 'pgc', 'live', 'article', 'upuser']) {
+        await page.evaluate(url => history.pushState({ type: 'search' }, '', url),
+            '/' + type + query + '&from_source=webtop_search&search_source=5&spm_id_from=x#top');
+        assert.equal(page.url(), search + '/' + type + query + '#top');
+    }
+    assert.deepEqual(await page.evaluate(() => [...document.links].map(a => a.href)), [
+        'https://live.bilibili.com/123?broadcast_type=0&is_room_feed=1&from_source=keep',
+        'https://live.bilibili.com/p/eden/area-tags?parentAreaId=1&areaId=2',
+    ]);
 });
 
 test('B 站个人空间净化主页与常见栏目，保留筛选参数、编码和锚点，跳过设置及异常路径', async t => {
@@ -498,6 +545,9 @@ test('脚本管理器 urlchange 事件和动态下载链接', async t => {
 test('安装文件声明完整权限，两个更新地址指向同一份脚本', () => {
     assert.match(script, /^\/\/ @match\s+\*:\/\/www\.bilibili\.com\/\*$/m);
     assert.match(script, /^\/\/ @match\s+\*:\/\/space\.bilibili\.com\/\*$/m);
+    assert.match(script, /^\/\/ @match\s+\*:\/\/search\.bilibili\.com\/\*$/m);
+    assert.match(script, /^\/\/ @match\s+\*:\/\/t\.bilibili\.com\/\*$/m);
+    assert.match(script, /^\/\/ @match\s+\*:\/\/live\.bilibili\.com\/\*$/m);
     assert.doesNotMatch(script, /^\/\/ @match\s+\*:\/\/\*\.bilibili\./m);
     for (const host of ['www.google.com', 'www.google.com.hk', 'www.google.com.tw', 'www.google.co.jp']) {
         assert.match(script, new RegExp(`^// @match\\s+\\*://${host.replaceAll('.', '\\.')}/search\\*$`, 'm'));

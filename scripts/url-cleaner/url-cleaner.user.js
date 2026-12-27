@@ -2,9 +2,9 @@
 // @name         网址净化助手
 // @name:en      URL Cleaner
 // @namespace    https://github.com/zhiqiangme/UserScripts
-// @version      1.5.0
-// @description  精简淘宝、天猫常用页面、B 站视频与个人空间和 Google 搜索链接。保留订单号、筛选条件、搜索视图和播放进度，支持复制商品链接。
-// @description:en Clean Taobao, Tmall, Bilibili video and space, and Google Search links. Keep order IDs, filters, search views, and playback times.
+// @version      1.6.0
+// @description  精简淘宝、天猫、B 站和 Google 搜索链接。支持 B 站视频、空间、搜索、动态、专栏、番剧和直播，保留筛选条件和播放进度，支持复制商品链接。
+// @description:en Clean Taobao, Tmall, Bilibili and Google Search links. Keep order IDs, filters, search views and playback times.
 // @author       zhiqiangme
 // @license      MIT
 // @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/url-cleaner
@@ -16,6 +16,9 @@
 // @match        *://*.tmall.com/*
 // @match        *://www.bilibili.com/*
 // @match        *://space.bilibili.com/*
+// @match        *://search.bilibili.com/*
+// @match        *://t.bilibili.com/*
+// @match        *://live.bilibili.com/*
 // @match        *://www.google.com/search*
 // @match        *://www.google.com.hk/search*
 // @match        *://www.google.com.tw/search*
@@ -39,8 +42,23 @@
         orderDetail, 'trade.taobao.com' + boughtItems, 'buyertrade.taobao.com' + boughtItems,
     ]);
 
-    // 交易域名只放行明确的查看页。页面本身和其他页面指向它的链接使用相同边界。
+    // 这些子域也承载非浏览页面。页面本身和其他页面指向它的链接使用相同边界。
+    const bilibiliSections = new Map([
+        ['search.bilibili.com', {
+            path: /^\/(?:(?:all|video|bangumi|pgc|live|article|upuser)\/?)?$/,
+            tracking: /^(?:from_source|search_source)(?:=|$)/,
+        }],
+        ['t.bilibili.com', { path: /^\/(?:\d+\/?)?$/ }],
+        ['live.bilibili.com', {
+            path: /^\/(?:(?:\d+|p\/eden\/area-tags)\/?)?$/,
+            tracking: /^(?:live_from|session_id|launch_id)(?:=|$)/,
+        }],
+    ]);
+
     function protectedPage(url) {
+        const section = bilibiliSections.get(url.host);
+        if (section) return !section.path.test(url.pathname);
+        // 交易域名只放行明确的查看页。
         if (/^(?:trade|buyertrade)\./i.test(url.hostname)) {
             return !orderRoutes.has(url.host + url.pathname);
         }
@@ -118,7 +136,17 @@
         const section = match[1] ?? '';
         return spaceSections.has(section) || /^lists\/\d+$/.test(section);
     }
-    const bilibiliTracking = /^(?:trackid|spm_id_from|from_spmid|vd_source)(?:=|$)/;
+    // 专栏等页面会自动补回尾斜杠，仅在匹配时允许两种写法，保留站点生成的原路径。
+    const bilibiliBrowsePaths = [
+        /^\/$/,
+        /^\/(?:opus\/\d+|read\/(?:home|cv\d+)|v\/topic\/detail)\/?$/,
+        /^\/bangumi\/(?:play\/(?:ep|ss)\d+|media\/md\d+)\/?$/,
+        /^\/(?:anime|guochuang|movie|tv|variety|documentary)(?:\/index)?\/?$/,
+        /^\/v\/popular\/(?:all|weekly|history|rank(?:\/[a-z_]+)?)\/?$/,
+        /^\/c\/[a-z_]+\/?$/,
+        /^\/(?:history|watchlater(?:\/list)?|list\/(?:watchlater|ml\d+))\/?$/,
+    ];
+    const bilibiliTracking = /^(?:trackid|track_id|spm_id_from|from_spmid|vd_source|share_from|share_medium|share_plat|share_session_id|share_source|share_tag)(?:=|$)/;
     const googleSearchRoutes = new Set([
         'www.google.com/search', 'www.google.com.hk/search',
         'www.google.com.tw/search', 'www.google.co.jp/search',
@@ -142,12 +170,17 @@
         const rule = productRules.get(route);
         const video = videoRoute.exec(route);
         const isSpace = isBilibiliSpace(url);
+        const section = bilibiliSections.get(url.host);
+        const isBilibili = video || isSpace || section
+            || (url.host === 'www.bilibili.com' && bilibiliBrowsePaths.some(path => path.test(url.pathname)));
         const isGoogleSearch = googleSearchRoutes.has(route);
-        const tracking = video || isSpace ? bilibiliTracking
+        const tracking = isBilibili ? bilibiliTracking
             : isGoogleSearch ? googleSearchTracking : navigationTracking(url, route);
         if (!rule && !tracking) return null;
 
         const params = url.searchParams;
+        // B 站 WBI 签名依赖完整查询参数。
+        if (isBilibili && (params.has('w_rid') || params.has('wts'))) return null;
         if (route === orderDetail) {
             // 订单号可能超过安全整数范围，仅验证格式，原值连同其他业务参数原样保留。
             const ids = params.getAll('biz_order_id');
@@ -175,7 +208,8 @@
             // BV 号区分大小写，av 路径无法确认 bvid 是否重复。
             const duplicateBvid = video?.[1] ? 'bvid=' + video[1] : null;
             const fields = url.search.slice(1).split('&');
-            const kept = fields.filter(field => field !== duplicateBvid && !tracking.test(field));
+            const kept = fields.filter(field => field !== duplicateBvid
+                && !tracking.test(field) && !section?.tracking?.test(field));
             if (kept.length !== fields.length) url.search = kept.join('&');
             if (url.href === original) return null;
             return { href: url.href, isProduct: false };
