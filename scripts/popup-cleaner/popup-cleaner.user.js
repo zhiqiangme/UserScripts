@@ -2,7 +2,7 @@
 // @name         弹窗清理助手
 // @name:en      Popup Cleaner
 // @namespace    https://github.com/zhiqiangme/UserScripts
-// @version      1.5.0
+// @version      1.6.0
 // @description  淘宝、天猫出现可关闭的验证码弹窗、电脑版商品页扫码领券弹窗，或淘宝首页超值好物精选、红包即将过期弹窗时限次刷新，不模拟点击。
 // @description:en Reload Taobao and Tmall pages once for dismissible captchas, desktop product coupon QR popups, or Taobao homepage deals and red-packet reminders, without simulating clicks.
 // @author       zhiqiangme

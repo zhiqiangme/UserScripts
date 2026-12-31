@@ -5,7 +5,7 @@
 | 脚本 | 适用网站 | 功能 | 版本 | 安装 |
 | --- | --- | --- | --- | --- |
 | [网址净化助手](scripts/url-cleaner/README.md) | 淘宝、天猫、哔哩哔哩、Google 搜索 | 精简购物和搜索链接，以及 B 站视频、空间、动态、专栏、番剧、直播等链接 | 1.6.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/611356) · [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/url-cleaner/url-cleaner.user.js) |
-| [弹窗清理助手](scripts/popup-cleaner/README.md) | 淘宝、天猫的首页、商品、搜索、购物车、已买到、收藏等页面 | 遇到可关闭的验证码弹窗、电脑版商品页扫码领券弹窗，或淘宝首页的超值好物精选、红包过期提醒弹窗时限次刷新 | 1.5.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/612336) · [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/popup-cleaner/popup-cleaner.user.js) |
+| [弹窗清理助手](scripts/popup-cleaner/README.md) | 淘宝、天猫的首页、商品、搜索、购物车、已买到、收藏等页面 | 遇到可关闭的验证码弹窗、电脑版商品页扫码领券弹窗，或淘宝首页的超值好物精选、红包过期提醒弹窗时限次刷新 | 1.6.0 | [Greasy Fork](https://greasyfork.org/zh-CN/scripts/612336) · [GitHub](https://raw.githubusercontent.com/zhiqiangme/UserScripts/main/scripts/popup-cleaner/popup-cleaner.user.js) |
 
 ![网址净化助手处理同一商品链接的两种结果](scripts/url-cleaner/assets/example.png)
 
