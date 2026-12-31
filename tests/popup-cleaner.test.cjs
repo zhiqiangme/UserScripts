@@ -10,6 +10,9 @@ const product = 'https://detail.tmall.com/item.htm?id=123&skuId=456';
 const icon = 'https://gw.alicdn.com/tfs/TB1QZN.CYj1gK0jSZFuXXcrHpXa-200-200.png';
 const frame = 'https://h5api.m.tmall.com//h5/demo/1.0/_____tmd_____/punish?sample=1';
 const popup = `<div class="J_MIDDLEWARE_FRAME_WIDGET"><img src="${icon}"><iframe src="${frame}"></iframe></div>`;
+const taobaoProduct = 'https://item.taobao.com/item.htm?id=123&skuId=456';
+const couponFrame = 'https://market.m.taobao.com/app/bsop-static/bsop-punish-test-webapp/pc_itemid_qrcode.html?sample=1';
+const couponPopup = popup.replace(frame, couponFrame);
 const search = 'https://s.taobao.com/search?page=1&q=%E6%B5%8B%E8%AF%95%20RS485&tab=all';
 const searchPopup = popup.replace(frame, 'https://h5api.m.taobao.com//h5/mtop.trade.querybagcount/1.0/_____tmd_____/punish');
 const collectionPopup = popup.replace(frame, 'https://h5api.m.taobao.com//h5/mtop.taobao.mercury.platform.collections.get/5.1/_____tmd_____/punish');
@@ -100,6 +103,46 @@ test('淘宝延迟插入的弹窗显示后才刷新', async t => {
     await page.evaluate(() => { document.querySelector('#stay').hidden = false; });
     await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
     await afterPaint(page);
+});
+
+test('淘宝商品页扫码领券框架显示后刷新，保留规格，与同商品验证码共用次数', async t => {
+    const page = await open(t, couponPopup.replace('<iframe', '<iframe style="opacity:0"'), taobaoProduct, 2);
+    await afterPaint(page);
+    assert.equal(await page.evaluate(() => window.loadNumber), 1);
+    await page.evaluate(() => { document.querySelector('iframe').style.opacity = '1'; });
+    await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
+    assert.equal(page.url(), taobaoProduct);
+    await page.evaluate(html => { document.body.innerHTML = html; }, searchPopup);
+    await afterPaint(page);
+    assert.equal(await page.evaluate(() => window.loadNumber), 2);
+});
+
+test('天猫电脑版商品页重复出现同款扫码领券弹窗时只刷新一次', async t => {
+    const page = await open(t, couponPopup, product, 2);
+    await page.waitForFunction(() => window.loadNumber === 2, null, { timeout: 3000 });
+    await afterPaint(page);
+});
+
+test('淘宝普通商品码、相似地址、遮挡和异常提示不触发领券刷新', async t => {
+    const page = await open(t, '', taobaoProduct);
+    for (const html of [
+        couponPopup.replace('J_MIDDLEWARE_FRAME_WIDGET', 'product-code'),
+        couponPopup.replace('market.m.taobao.com', 'market.m.taobao.com.example.org'),
+        couponPopup.replace('pc_itemid_qrcode.html', 'other.html'),
+        couponPopup.replace(couponFrame, couponFrame.replace('https:', 'http:')),
+        couponPopup.replace(icon, 'https://gw.alicdn.com/other.png'),
+        couponPopup + '<div style="position:fixed;inset:0;z-index:2147483647"></div>',
+        couponPopup + '<p>访问异常提示</p>',
+    ]) {
+        await page.evaluate(content => { document.body.innerHTML = content; }, html);
+        await afterPaint(page);
+    }
+});
+
+test('扫码领券弹窗仅在商品 ID 明确的电脑版商品详情页触发', async t => {
+    for (const url of [home, search, cart, taobaoProduct + '&id=234', 'https://detail.m.tmall.com/item.htm?id=123']) {
+        await afterPaint(await open(t, couponPopup, url));
+    }
 });
 
 test('换规格不重复刷新，访问另一商品有独立次数', async t => {

@@ -3,8 +3,8 @@
 // @name:en      Popup Cleaner
 // @namespace    https://github.com/zhiqiangme/UserScripts
 // @version      1.5.0
-// @description  淘宝、天猫常用页面出现可关闭的验证码弹窗，或淘宝首页出现超值好物精选、红包即将过期弹窗时限次刷新，不模拟点击。
-// @description:en Reload Taobao and Tmall pages once when dismissible captcha popups or Taobao homepage promo and red-packet reminders appear, without simulating clicks.
+// @description  淘宝、天猫出现可关闭的验证码弹窗、电脑版商品页扫码领券弹窗，或淘宝首页超值好物精选、红包即将过期弹窗时限次刷新，不模拟点击。
+// @description:en Reload Taobao and Tmall pages once for dismissible captchas, desktop product coupon QR popups, or Taobao homepage deals and red-packet reminders, without simulating clicks.
 // @author       zhiqiangme
 // @license      MIT
 // @homepageURL  https://github.com/zhiqiangme/UserScripts/tree/main/scripts/popup-cleaner
@@ -95,7 +95,8 @@
     function register(type, ...paths) {
         for (const path of paths) routes.set(path, type);
     }
-    register('product', 'item.taobao.com/item.htm', 'detail.tmall.com/item.htm',
+    const desktopProducts = ['item.taobao.com/item.htm', 'detail.tmall.com/item.htm'];
+    register('product', ...desktopProducts,
         'h5.m.taobao.com/awp/core/detail.htm', 'detail.m.tmall.com/item.htm');
     register('home', 'www.taobao.com/', 'www.taobao.com/index.htm', 'www.tmall.com/', 'www.tmall.com/index.htm',
         'world.taobao.com/', 'm.taobao.com/', 'main.m.taobao.com/', 'chaoshi.tmall.com/', 'chaoshi.tmall.com/index.htm');
@@ -147,7 +148,8 @@
     // 仅识别带关闭图标的弹窗，独立验证页和其他对话框交给用户处理。
     const widgets = document.getElementsByClassName('J_MIDDLEWARE_FRAME_WIDGET');
     const homePopups = location.host === 'www.taobao.com' ? document.getElementsByClassName('custom-pop-tmpl-wrapper') : [];
-    const frameHosts = ['h5api.m.taobao.com', 'h5api.m.tmall.com'];
+    const captchaHosts = ['h5api.m.taobao.com', 'h5api.m.tmall.com'];
+    const couponPath = '/app/bsop-static/bsop-punish-test-webapp/pc_itemid_qrcode.html';
     const closeIcon = '/tfs/TB1QZN.CYj1gK0jSZFuXXcrHpXa-200-200.png';
     let pending = false;
     let handledTarget;
@@ -198,6 +200,14 @@
         location.reload();
     }
 
+    function isVisibleAtCenter(element) {
+        if (!element?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+        const rect = element.getBoundingClientRect();
+        if (!rect.width || !rect.height) return false;
+        // 首页关闭按钮中心可能命中内部的叉号或图片。
+        return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    }
+
     function hasHomePromotion() {
         if (!homePopups.length || currentPage() !== 'home') return false;
         for (const wrapper of homePopups) {
@@ -214,17 +224,12 @@
                 && panel.querySelector('a[class*="_redPacketPopupActionBtn__"]')?.innerText.trim() === '查看可用商品') {
                 close = panel.querySelector(':scope > [class*="_redPacketPopupClose__"]');
             }
-            if (!close?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-            // 关闭按钮中心实际命中的是内部的叉号或图片。
-            const rect = close.getBoundingClientRect();
-            if (!rect.width || !rect.height) continue;
-            const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-            if (close.contains(hit)) return true;
+            if (isVisibleAtCenter(close)) return true;
         }
         return false;
     }
 
-    function hasVisibleCaptcha() {
+    function hasVisibleWidget() {
         for (const widget of widgets) {
             if (widget.parentElement !== document.body) continue;
             const frame = widget.querySelector(':scope > iframe');
@@ -232,21 +237,23 @@
             if (!icon?.matches('img')) continue;
 
             const url = URL.parse(frame.src);
-            if (url?.protocol !== 'https:' || !frameHosts.includes(url.host)
-                || !url.pathname.endsWith('/_____tmd_____/punish')
-                || URL.parse(icon.src)?.pathname !== closeIcon) continue;
+            if (url?.protocol !== 'https:' || URL.parse(icon.src)?.pathname !== closeIcon) continue;
+            const captcha = captchaHosts.includes(url.host) && url.pathname.endsWith('/_____tmd_____/punish');
+            // 扫码领券和验证码共用外壳。活动标题随促销变化，只认电脑版商品页的专用框架。
+            const coupon = url.host === 'market.m.taobao.com' && url.pathname === couponPath
+                && desktopProducts.includes(location.host + location.pathname);
+            if (!captcha && !coupon) continue;
 
             // 只处理当前可见的弹窗，多层叠加时也只触发一次。
-            const rect = icon.getBoundingClientRect();
-            if (!rect.width || !rect.height || !frame.getClientRects().length) continue;
-            if (document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) !== icon) continue;
+            if (!isVisibleAtCenter(icon)) continue;
+            if (coupon ? !isVisibleAtCenter(frame) : !frame.getClientRects().length) continue;
             return true;
         }
         return false;
     }
 
     function hasVisiblePopup() {
-        return (hasVisibleCaptcha() || hasHomePromotion()) && !document.body.innerText.includes('访问异常提示');
+        return (hasVisibleWidget() || hasHomePromotion()) && !document.body.innerText.includes('访问异常提示');
     }
 
     function checkPopup() {
